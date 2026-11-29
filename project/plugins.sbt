@@ -8,7 +8,7 @@
  */
 
 addSbtPlugin("com.github.sbt" % "sbt-dynver" % "5.2.0")
-addSbtPlugin("net.bzzt" % "sbt-reproducible-builds" % "0.35")
+addSbtPlugin("net.bzzt" % "sbt-reproducible-builds" % "0.36")
 addSbtPlugin("com.github.sbt.junit" % "sbt-jupiter-interface" % "0.20.0")
 addSbtPlugin("com.github.pjfanning" % "sbt-source-dist" % "0.2.0")
 addSbtPlugin("com.github.pjfanning" % "sbt-pekko-build" % "0.5.0")
