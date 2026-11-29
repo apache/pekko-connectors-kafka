@@ -74,6 +74,16 @@ It is ok to work on a public feature branch in the GitHub repository. Something 
 Also, to facilitate both well-formed commits and working together, the ``wip`` and ``feature``/``topic`` identifiers also have special meaning.   Any branch labelled with ``wip`` is considered “git-unstable” and may be rebased and have its history rewritten.   Any branch with ``feature``/``topic`` in the name is considered “stable” enough for others to depend on when a group is working on a feature.
 
 
+## Pull request titles
+
+Describe the change in the PR title. A type prefix such as `feat:`, `fix:`, `doc:`, `test:`, or `chore:`
+is optional; a clear title without one is just as useful.
+Individual commits, including review follow-ups, do not need a type prefix. When squash-merging,
+maintainers can edit the final commit subject.
+
+For release-note PRs, keep `Release notes for <version>` in the PR title, substituting the actual version.
+The [release workflow](.github/workflows/stage-release-candidate.yml) looks for that exact wording.
+
 ## Creating Commits And Writing Commit Messages
 
 Follow these guidelines when creating public commits and writing commit messages.
