@@ -27,7 +27,8 @@ addCommandAlias("applyCodeStyle", "+headerCreateAll; scalafmtAll; scalafmtSbt; j
 
 addCommandAlias("verifyDocs", ";+doc ;unidoc ;docs/paradoxBrowse")
 
-val mimaCompareVersion = "1.0.0"
+// MiMa filters for changes made after 2.0.0 go in src/main/mima-filters/2.1.x.backwards.excludes (or a later 2.x directory)
+val mimaCompareVersion = "2.0.0"
 
 lazy val `pekko-connectors-kafka` =
   project
