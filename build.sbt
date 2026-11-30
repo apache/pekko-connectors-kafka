@@ -17,6 +17,10 @@ sourceDistName := "apache-pekko-connectors-kafka"
 sourceDistIncubating := false
 
 ThisBuild / reproducibleBuildsCheckResolver := Resolver.ApacheMavenStagingRepo
+
+// Scala 2 inlining can leave stale method bodies after incremental compilation.
+ThisBuild / pekkoInlineEnabled :=
+  sys.props.get("pekko.scala2.optimizer").contains("true") && !sys.props.contains("pekko.no.inline")
 ThisBuild / javafmtFormatterCompatibleJavaVersion := 17
 ThisBuild / JupiterKeys.junitJupiterVersion := "6.1.3"
 ThisBuild / JupiterKeys.junitPlatformVersion := "6.1.3"
