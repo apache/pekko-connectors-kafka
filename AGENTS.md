@@ -179,6 +179,8 @@ sbt verifyDocs
 
 ## Commit and PR Format
 
+Follow the [review workflow](CONTRIBUTING.md#reviewing-changes) for new-file license checks and focused commits.
+
 - When drafting a PR, use a descriptive title. Prefer a short type prefix such as `fix:` when it helps.
   See [pull request titles](CONTRIBUTING.md#pull-request-titles). Do not ask contributors to reword commits just to add prefixes.
 
