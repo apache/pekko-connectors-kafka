@@ -609,7 +609,9 @@ import scala.util.control.NonFatal
 
             case e @ (_: RebalanceInProgressException | _: TimeoutException | _: CoordinatorLoadInProgressException) =>
               retryCommits(duration, e)
-            case e: RetriableCommitFailedException => retryCommits(duration, e.getCause)
+            case e: RetriableCommitFailedException =>
+              val cause = e.getCause
+              retryCommits(duration, if (cause eq null) e else cause)
 
             case commitException =>
               log.error("Kafka commit failed after={} ms, commitsInProgress={}, exception={}",
