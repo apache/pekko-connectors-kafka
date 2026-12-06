@@ -47,12 +47,12 @@ class TestcontainersKafkaEndpointSpec extends AnyWordSpec with Matchers {
         val failure = new IllegalStateException("test configuration failure")
         val settings = fixture.testcontainersSettings.withConfigureKafka { brokers =>
           brokers should not be empty
-          fixture.brokerContainers.head should be theSameInstanceAs brokers.head
+          (fixture.brokerContainers.head should be).theSameInstanceAs(brokers.head)
           throw failure
         }
 
         assertEndpointsUnavailable(fixture)
-        intercept[IllegalStateException](fixture.startCluster(settings)) should be theSameInstanceAs failure
+        (intercept[IllegalStateException](fixture.startCluster(settings)) should be).theSameInstanceAs(failure)
         assertEndpointsUnavailable(fixture)
       }
     }
@@ -64,7 +64,8 @@ class TestcontainersKafkaEndpointSpec extends AnyWordSpec with Matchers {
         val failure = new IllegalStateException("test startup failure")
         val clusters = Mockito.mockConstruction(classOf[KafkaContainerCluster],
           (cluster: KafkaContainerCluster, context: MockedConstruction.Context) => {
-            Mockito.when(cluster.getBootstrapServers).thenReturn(if (context.getCount == 1) endpoint else replacementEndpoint)
+            Mockito.when(cluster.getBootstrapServers).thenReturn(
+              if (context.getCount == 1) endpoint else replacementEndpoint)
             if (context.getCount == 2) Mockito.doThrow(failure).when(cluster).start()
           })
         try {
@@ -74,7 +75,7 @@ class TestcontainersKafkaEndpointSpec extends AnyWordSpec with Matchers {
           fixture.stopCluster()
           assertEndpointsUnavailable(fixture)
 
-          intercept[IllegalStateException](fixture.startCluster()) should be theSameInstanceAs failure
+          (intercept[IllegalStateException](fixture.startCluster()) should be).theSameInstanceAs(failure)
           assertEndpointsUnavailable(fixture)
 
           fixture.startCluster() shouldBe replacementEndpoint
