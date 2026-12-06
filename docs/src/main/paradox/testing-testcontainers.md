@@ -73,13 +73,16 @@ The Testcontainers dependency must be added to your project explicitly.
   scope=test
 }
 
-The example below shows skeleton test classes for JUnit 4 and JUnit 5. The Kafka broker will start before the first test and be stopped after all test classes are finished.
+For new tests, use `org.apache.pekko.kafka.testkit.TestcontainersKafkaTest` with JUnit Jupiter 6 configured in
+your build. Annotate the subclass with `@TestInstance(TestInstance.Lifecycle.PER_CLASS)` so JUnit can run the
+testkit's non-static lifecycle methods. Existing JUnit 4 suites can still use the deprecated
+`org.apache.pekko.kafka.testkit.TestcontainersKafkaJunit4Test`.
 
-Java JUnit 4
+The broker is started when the testkit first needs it and can be shared by multiple test classes.
+Call `stopKafka()` if a class needs to stop the shared broker explicitly.
+
+Java (JUnit Jupiter)
 : @@snip [snip](/java-tests/src/test/java/docs/javadsl/AssignmentTest.java) { #testkit }
-
-Java JUnit 5
-: @@snip [snip](/java-tests/src/test/java/docs/javadsl/ProducerTest.java) { #testkit }
 
 
 ## Testing with a Docker Kafka cluster from Scala code
