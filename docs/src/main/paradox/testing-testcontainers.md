@@ -58,7 +58,7 @@ Scala
 Java
 : @@snip [snip](/java-tests/src/test/java/docs/javadsl/SchemaRegistrySerializationTest.java) { #schema-registry-settings }
 
-You can retrieve the Schema Registry URL in your test configuration by calling `getSchemaRegistryUrl()` or `schemaRegistryUrl`.
+After the cluster starts with Schema Registry enabled, `getSchemaRegistryUrl()` (Java) or `schemaRegistryUrl` (Scala) returns the URL of its registry. The Scala testkit also exposes `getSchemaRegistryUrl`, including when test classes share a cluster.
 
 ## Testing with a Docker Kafka cluster from Java code
 

@@ -64,13 +64,7 @@ object TestcontainersKafka {
       cluster.getSchemaRegistry.toScala
     }
 
-    def getSchemaRegistryUrl: String = {
-      requireStarted()
-      cluster.getSchemaRegistry.toScala
-        .map(_.getSchemaRegistryUrl)
-        .getOrElse(
-          throw new RuntimeException("Did you enable schema registry in your KafkaTestkitTestcontainersSettings?"))
-    }
+    def getSchemaRegistryUrl: String = configuredSchemaRegistryUrl
 
     def startCluster(): String = startCluster(testcontainersSettings)
 
@@ -120,7 +114,9 @@ object TestcontainersKafka {
 
     def stopKafka(): Unit = cluster.stopKafka()
 
-    def schemaRegistryUrl: String =
+    def schemaRegistryUrl: String = configuredSchemaRegistryUrl
+
+    private def configuredSchemaRegistryUrl: String =
       schemaRegistryContainer
         .map(_.getSchemaRegistryUrl)
         .getOrElse(

@@ -14,6 +14,7 @@
 
 package org.apache.pekko.kafka.scaladsl
 
+import java.net.URI
 import java.util.concurrent.atomic.AtomicLong
 
 import org.apache.pekko
@@ -21,6 +22,7 @@ import pekko.Done
 import pekko.kafka.ConsumerMessage.CommittableOffsetBatch
 import pekko.kafka._
 import pekko.kafka.scaladsl.Consumer.DrainingControl
+import pekko.kafka.testkit.internal.{ SchemaRegistryContainer, TestcontainersKafka }
 import pekko.kafka.testkit.scaladsl.TestcontainersKafkaLike
 import pekko.pattern.ask
 import pekko.stream.scaladsl.{ Keep, Sink, Source }
@@ -41,6 +43,18 @@ import scala.util.Success
 class IntegrationSpec extends SpecBase with TestcontainersKafkaLike with Inside {
 
   implicit val patience: PatienceConfig = PatienceConfig(30.seconds, 500.millis)
+
+  "The shared test cluster" must {
+    "expose its running Schema Registry through getSchemaRegistryUrl" in {
+      val registry = TestcontainersKafka.Singleton.schemaRegistryContainer
+        .getOrElse(fail("Expected Schema Registry to be enabled"))
+      val url = URI.create(getSchemaRegistryUrl)
+
+      url.getScheme shouldBe "http"
+      url.getHost shouldBe registry.getHost
+      url.getPort shouldBe registry.getMappedPort(SchemaRegistryContainer.SCHEMA_REGISTRY_PORT).intValue()
+    }
+  }
 
   "Kafka connector" must {
     "produce to plainSink and consume from plainSource" in {
