@@ -30,8 +30,13 @@ object TestcontainersKafka {
     private var kafkaBootstrapServersInternal: String = null
     private var kafkaPortInternal: Int = -1
 
-    private def requireStarted(): Unit =
-      require(cluster != null || kafkaPortInternal != -1, "Testcontainers Kafka hasn't been started via `setUp`")
+    private def requireAvailable(available: Boolean): Unit =
+      require(available, "Testcontainers Kafka hasn't been started via `setUp`")
+
+    private def requireStarted(): Unit = requireAvailable(kafkaPortInternal != -1)
+
+    // Configuration hooks need the container handles before startup has assigned the broker endpoints.
+    private def requireContainersAllocated(): Unit = requireAvailable(cluster != null)
 
     /**
      * Override this to change default settings for starting the Kafka testcontainers cluster.
@@ -50,17 +55,17 @@ object TestcontainersKafka {
     }
 
     def brokerContainers: Vector[PekkoConnectorsKafkaContainer] = {
-      requireStarted()
+      requireContainersAllocated()
       cluster.getBrokers.asScala.toVector
     }
 
     def zookeeperContainer: Option[GenericContainer[?]] = {
-      requireStarted()
+      requireContainersAllocated()
       cluster.getZooKeeper.toScala
     }
 
     def schemaRegistryContainer: Option[SchemaRegistryContainer] = {
-      requireStarted()
+      requireContainersAllocated()
       cluster.getSchemaRegistry.toScala
     }
 
