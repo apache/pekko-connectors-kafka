@@ -206,13 +206,17 @@ class CommittingWithMockSpec(_system: ActorSystem)
   }
 
   val exceptions = List(
-    new RebalanceInProgressException(),
-    new TimeoutException(),
+    "RebalanceInProgressException" -> new RebalanceInProgressException(),
+    "TimeoutException" -> new TimeoutException(),
+    "CoordinatorLoadInProgressException" ->
     new CoordinatorLoadInProgressException("coordinator-load-in-progress-exception"),
-    new RetriableCommitFailedException(new CommitTimeoutException("injected15"))
+    "RetriableCommitFailedException with a cause" ->
+    new RetriableCommitFailedException(new CommitTimeoutException("injected15")),
+    "RetriableCommitFailedException without a cause" ->
+    new RetriableCommitFailedException("commit should be retried")
   )
-  for (exception <- exceptions) {
-    it should s"retry commit on ${exception.getClass.getSimpleName}" in assertAllStagesStopped {
+  for ((description, exception) <- exceptions) {
+    it should s"retry commit on $description" in assertAllStagesStopped {
       val retries = 4
       val callNo = new AtomicInteger()
       val onCompleteFailure: ConsumerMock.OnCompleteHandler = { offsets =>
@@ -242,6 +246,9 @@ class CommittingWithMockSpec(_system: ActorSystem)
       awaitAssert {
         commitLog.calls should have size (retries + 1L)
       }
+
+      val expectedCommit = Map(new TopicPartition("topic", 1) -> new OffsetAndMetadata(2L))
+      commitLog.calls.map(_._1).distinct shouldBe Seq(expectedCommit)
 
       done.futureValue shouldBe Done
       control.shutdown().futureValue shouldBe Done
