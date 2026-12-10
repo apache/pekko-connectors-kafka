@@ -25,42 +25,28 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.serialization.StringSerializer;
-// #testkit
 import org.apache.pekko.Done;
 import org.apache.pekko.actor.ActorSystem;
 import org.apache.pekko.kafka.*;
 import org.apache.pekko.kafka.javadsl.Consumer;
 import org.apache.pekko.kafka.javadsl.Producer;
-// #testkit
 import org.apache.pekko.kafka.testkit.TestcontainersKafkaTest;
-// #testkit
 import org.apache.pekko.kafka.tests.javadsl.LogCapturingExtension;
 import org.apache.pekko.stream.javadsl.Sink;
 import org.apache.pekko.stream.javadsl.Source;
-// #testkit
 import org.apache.pekko.testkit.javadsl.TestKit;
-// #testkit
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-// #testkit
-
-// #testkit
-
 @TestInstance(Lifecycle.PER_CLASS)
-// #testkit
 @ExtendWith(LogCapturingExtension.class)
-// #testkit
 class ProducerTest extends TestcontainersKafkaTest {
 
   private static final ActorSystem system = ActorSystem.create();
-  // #testkit
 
   private final Executor executor = Executors.newSingleThreadExecutor();
   private final ProducerSettings<String, String> producerSettings = producerDefaults();
-
-  // #testkit
 
   ProducerTest() {
     super(system);
@@ -71,7 +57,6 @@ class ProducerTest extends TestcontainersKafkaTest {
     TestKit.shutdownActorSystem(system);
   }
 
-  // #testkit
   @Test
   void createProducer() {
     // #producer
@@ -238,6 +223,4 @@ class ProducerTest extends TestcontainersKafkaTest {
         control.drainAndShutdown(executor);
     assertEquals(100, resultOf(result).size());
   }
-  // #testkit
 }
-// #testkit
