@@ -26,7 +26,6 @@ import scala.jdk.DurationConverters._
 
 /**
  * Utility class for producing to Kafka without using Apache Pekko Streams.
- *
  * @param settings producer settings used to create or access the [[org.apache.kafka.clients.producer.Producer]]
  */
 final class SendProducer[K, V] private (val settings: ProducerSettings[K, V], system: ActorSystem) {
@@ -109,15 +108,16 @@ final class SendProducer[K, V] private (val settings: ProducerSettings[K, V], sy
 object SendProducer {
 
   def apply[K, V](settings: ProducerSettings[K, V])(implicit system: ClassicActorSystemProvider): SendProducer[K, V] =
-    create(settings)
+    new SendProducer(settings, system.classicSystem)
 
   /**
-   * Utility class for producing to Kafka without using Apache Pekko Streams.
-   * Every Producer will create a new Kafka Producer instance under the hood.
+   * Create a wrapper for producing to Kafka without using Apache Pekko Streams.
+   *
+   * By default, this starts creating a new Kafka producer asynchronously. Use `close()` when the wrapper is no longer needed.
    *
    * @param settings producer settings used to create or access the [[org.apache.kafka.clients.producer.Producer]]
-   * @since 1.2.0
+   * @since 2.1.0
    */
   def create[K, V](settings: ProducerSettings[K, V])(implicit system: ClassicActorSystemProvider): SendProducer[K, V] =
-    new SendProducer(settings, system.classicSystem)
+    apply(settings)
 }

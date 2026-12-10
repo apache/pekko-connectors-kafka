@@ -16,16 +16,24 @@ package docs.scaladsl
 
 import org.apache.pekko
 import pekko.Done
+import pekko.actor.ActorSystem
+import pekko.kafka.javadsl
 import pekko.kafka.ProducerMessage.MultiResult
 import pekko.kafka.scaladsl.{ Consumer, SendProducer }
 import pekko.kafka.testkit.scaladsl.TestcontainersKafkaLike
-import pekko.kafka.{ ConsumerSettings, ProducerMessage, Subscriptions }
+import pekko.kafka.{ ConsumerSettings, ProducerMessage, ProducerSettings, Subscriptions }
 import pekko.stream.scaladsl.{ Keep, Sink }
-import org.apache.kafka.clients.producer.{ ProducerRecord, RecordMetadata }
+import pekko.testkit.TestKit
+import org.apache.kafka.clients.producer.{ MockProducer, ProducerRecord, RecordMetadata }
+import org.apache.kafka.common.serialization.StringSerializer
+import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
 
 import scala.collection.immutable
 import scala.concurrent.duration._
 import scala.concurrent.{ Await, Future }
+import scala.jdk.FutureConverters._
 
 class SendProducerSpec extends DocsSpecBase with TestcontainersKafkaLike {
 
@@ -54,7 +62,7 @@ class SendProducerSpec extends DocsSpecBase with TestcontainersKafkaLike {
   it should "send a multi-message (with one record)" in {
     val topic1 = createTopic(1)
 
-    val producer = SendProducer.create(producerDefaults)
+    val producer = SendProducer(producerDefaults)
     try {
       // #envelope
       val message = ProducerMessage.multi(immutable.Seq(new ProducerRecord(topic1, "key", "value")), "context")
@@ -129,4 +137,45 @@ class SendProducerSpec extends DocsSpecBase with TestcontainersKafkaLike {
 
   private def consumeHead(consumerSettings: ConsumerSettings[String, String], topic: String) =
     consume(consumerSettings, topic, 1).map(_.head)
+}
+
+class SendProducerOwnershipSpec extends AnyFlatSpec with Matchers with ScalaFutures with IntegrationPatience {
+
+  "Scala SendProducer.create" should "leave an externally supplied producer open" in {
+    withExternalProducer { (system, settings, record) =>
+      val producer = SendProducer.create(settings)(system)
+      try {
+        producer.send(record).futureValue.topic() shouldBe record.topic()
+      } finally {
+        producer.close().futureValue shouldBe Done
+      }
+    }
+  }
+
+  "Java SendProducer.create" should "leave an externally supplied producer open" in {
+    withExternalProducer { (system, settings, record) =>
+      val producer = javadsl.SendProducer.create(settings, system)
+      try {
+        producer.send(record).asScala.futureValue.topic() shouldBe record.topic()
+      } finally {
+        producer.close().asScala.futureValue shouldBe Done
+      }
+    }
+  }
+
+  private def withExternalProducer(
+      exercise: (ActorSystem, ProducerSettings[String, String], ProducerRecord[String, String]) => Unit): Unit = {
+    val system = ActorSystem("SendProducerOwnershipSpec")
+    val underlying = new MockProducer[String, String](true, None.orNull, new StringSerializer, new StringSerializer)
+    try {
+      val settings = ProducerSettings(system, new StringSerializer, new StringSerializer).withProducer(underlying)
+      val record = new ProducerRecord("producer-ownership", "key", "value")
+      exercise(system, settings, record)
+      underlying.history() shouldBe java.util.Collections.singletonList(record)
+      underlying.closed() shouldBe false
+    } finally {
+      try underlying.close()
+      finally TestKit.shutdownActorSystem(system)
+    }
+  }
 }
