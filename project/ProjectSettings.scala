@@ -64,6 +64,7 @@ object ProjectSettings extends AutoPlugin {
     |    run a single benchmark backed by Docker containers
           """.stripMargin
 
+  private val stableRelease = """(\d+)\.(\d+)\.\d+""".r
   private val apacheBaseRepo = "repository.apache.org"
   private val isScala38OrLater = Def.setting(CrossVersion.partialVersion(scalaVersion.value).exists {
     case (3, minor) if minor >= 8 => true
@@ -72,6 +73,16 @@ object ProjectSettings extends AutoPlugin {
 
   lazy val commonSettings: Seq[Def.Setting[?]] = Def.settings(
     homepage := Some(url("https://pekko.apache.org/docs/pekko-connectors-kafka/current/")),
+    releaseNotesURL := {
+      val release = version.value
+      if (isSnapshot.value) None
+      else release match {
+        case stableRelease(major, minor) =>
+          val series = s"$major.$minor"
+          Some(url(s"https://pekko.apache.org/docs/pekko-connectors-kafka/$series/release-notes/releases-$series.html"))
+        case _ => None // Preview builds must not point to notes for a stable series.
+      }
+    },
     scmInfo := Some(ScmInfo(url("https://github.com/apache/pekko-connectors-kafka"),
       "git@github.com:apache/pekko-connectors-kafka.git")),
     developers += Developer(
