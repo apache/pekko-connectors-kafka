@@ -32,7 +32,7 @@ To change defaults for all settings update the appropriate configuration in `pek
 
 You can override all these defaults in code and per test class. 
 By applying settings in code you can also configure the Kafka and ZooKeeper containers themselves.
-Configuration callbacks can access the containers before startup. On a Scala test fixture, read `kafkaPort` and `bootstrapServers` only after the cluster starts successfully; a failed start does not expose a broker endpoint.
+Configuration callbacks can access the containers before startup. On a Scala test fixture, read `kafkaPort` and `bootstrapServers` only after the cluster starts successfully. After an exception during configuration, startup, or endpoint discovery, the fixture no longer exposes the failed cluster's containers or broker endpoints, and you can retry startup.
 
 For example, the following demonstrates creating a 3 Broker Kafka cluster and disables the automatic topic creation broker configuration using environment variables.
 

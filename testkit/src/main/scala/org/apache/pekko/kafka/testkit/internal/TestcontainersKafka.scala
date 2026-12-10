@@ -23,6 +23,7 @@ import org.testcontainers.utility.DockerImageName
 import scala.jdk.CollectionConverters._
 import scala.jdk.DurationConverters._
 import scala.jdk.OptionConverters._
+import scala.util.control.NonFatal
 
 object TestcontainersKafka {
   trait Spec extends KafkaSpec {
@@ -77,7 +78,7 @@ object TestcontainersKafka {
       import settings._
       // check if already initialized
       if (kafkaPortInternal == -1) {
-        cluster = new KafkaContainerCluster(
+        val startingCluster = new KafkaContainerCluster(
           DockerImageName.parse(settings.zooKeeperImage).withTag(settings.zooKeeperImageTag),
           DockerImageName.parse(settings.kafkaImage).withTag(settings.kafkaImageTag),
           DockerImageName.parse(settings.schemaRegistryImage).withTag(settings.schemaRegistryImageTag),
@@ -87,23 +88,44 @@ object TestcontainersKafka {
           settings.containerLogging,
           settings.clusterStartTimeout.toJava,
           settings.readinessCheckTimeout.toJava)
-        configureKafka(brokerContainers)
-        configureKafkaConsumer.accept(brokerContainers.asJavaCollection)
-        zookeeperContainer match {
-          case Some(container) =>
-            configureZooKeeper(container)
-            configureZooKeeperConsumer.accept(container)
-          case _ =>
+        cluster = startingCluster
+        var stopOnFailure = true
+        try {
+          configureKafka(brokerContainers)
+          configureKafkaConsumer.accept(brokerContainers.asJavaCollection)
+          zookeeperContainer match {
+            case Some(container) =>
+              configureZooKeeper(container)
+              configureZooKeeperConsumer.accept(container)
+            case _ =>
+          }
+          schemaRegistryContainer match {
+            case Some(container) => configureSchemaRegistry(container)
+            case _               =>
+          }
+          log.info("Starting Kafka cluster with settings: {}", settings)
+          // KafkaContainerCluster.start handles cleanup for exceptions raised during startup.
+          stopOnFailure = false
+          startingCluster.start()
+          stopOnFailure = true
+          val bootstrapServers = startingCluster.getBootstrapServers
+          val port = bootstrapServers.substring(bootstrapServers.lastIndexOf(":") + 1).toInt
+          kafkaBootstrapServersInternal = bootstrapServers
+          kafkaPortInternal = port
+        } catch {
+          case failure: Throwable =>
+            cluster = null
+            kafkaBootstrapServersInternal = null
+            kafkaPortInternal = -1
+            if (stopOnFailure && NonFatal(failure)) {
+              try startingCluster.stop()
+              catch {
+                case NonFatal(cleanupFailure) =>
+                  if (cleanupFailure ne failure) failure.addSuppressed(cleanupFailure)
+              }
+            }
+            throw failure
         }
-        schemaRegistryContainer match {
-          case Some(container) => configureSchemaRegistry(container)
-          case _               =>
-        }
-        log.info("Starting Kafka cluster with settings: {}", settings)
-        cluster.start()
-        kafkaBootstrapServersInternal = cluster.getBootstrapServers
-        kafkaPortInternal =
-          kafkaBootstrapServersInternal.substring(kafkaBootstrapServersInternal.lastIndexOf(":") + 1).toInt
       }
       kafkaBootstrapServersInternal
     }
