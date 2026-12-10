@@ -19,13 +19,12 @@ import org.apache.pekko.actor.ClassicActorSystemProvider;
 import org.apache.pekko.kafka.testkit.internal.TestcontainersKafka;
 
 /**
- * JUnit 5 base class using <a href="https://www.testcontainers.org/">Testcontainers</a> to start a
- * Kafka broker in a Docker container. The Kafka broker will be kept around across multiple test
- * classes, unless `stopKafka()` is called (eg. from an `@AfterAll`-annotated method.
+ * JUnit Jupiter base class using <a href="https://www.testcontainers.org/">Testcontainers</a> to
+ * start a Kafka broker in a Docker container. The broker can be shared across test classes until
+ * {@code stopKafka()} is called, for example from an {@code @AfterAll} method.
  *
- * <p>Extending classes must be annotated with `@TestInstance(Lifecycle.PER_CLASS)` to create a
- * single instance of the test class with `@BeforeAll` and `@AfterAll` annotated methods called by
- * the test framework.
+ * <p>Annotate subclasses with {@code @TestInstance(Lifecycle.PER_CLASS)} so JUnit can call the
+ * testkit's non-static lifecycle methods.
  *
  * <p>The Testcontainers dependency has to be added explicitly.
  */
