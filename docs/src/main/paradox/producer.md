@@ -96,7 +96,7 @@ permissions with your Kafka administrator or upgrade the brokers rather than dis
 Without idempotence, producer retries can write duplicate records.
 
 This does not change the settings for @ref[transactional producers](transactions.md), which require idempotence.
-See the [Kafka upgrade notes](https://kafka.apache.org/35/getting-started/upgrade/#notable-changes-in-301)
+See the [Kafka upgrade notes](https://kafka.apache.org/39/getting-started/upgrade/#notable-changes-in-301)
 for the broker compatibility details.
 
 
