@@ -75,12 +75,31 @@ Important consumer settings
 | kafka-clients | Section for properties passed unchanged to the Kafka client (see @extref:[Kafka's Consumer Configs](kafka:/configuration/consumer-configs/)) |
 | connection-checker | Configuration to let the stream fail if the connection to the Kafka broker fails. |
 
-Explicitly selecting a @extref:[Consumer Assignment Strategy](kafka:/configuration/consumer-configs/#partition.assignment.strategy) such as @javadoc[CooperativeStickyAssignor](org.apache.kafka.clients.consumer.CooperativeStickyAssignor) is recommended. They were introduced in [Kafka 3.0](https://kafka.apache.org/39/getting-started/upgrade/#notable-changes-in-300). Please check the [Kafka upgrade guide](https://cwiki.apache.org/confluence/display/KAFKA/KIP-429:+Kafka+Consumer+Incremental+Rebalance+Protocol#KIP429:KafkaConsumerIncrementalRebalanceProtocol-Consumer) before changing it.
-
 reference.conf (HOCON)
 : @@ snip [snip](/core/src/main/resources/reference.conf) { #consumer-settings }
 
 The Kafka documentation @extref:[Consumer Configs](kafka:/configuration/consumer-configs/) lists the settings, their defaults and importance. More detailed explanations are given in the @javadoc[KafkaConsumer](org.apache.kafka.clients.consumer.KafkaConsumer) API and constants are defined in @javadoc[ConsumerConfig](org.apache.kafka.clients.consumer.ConsumerConfig) API.
+
+
+### Partition assignment strategies
+
+The following settings apply to topic and pattern subscriptions that use group management.
+They do not change which partitions a @ref[manual subscription](subscription.md#manual-partition-assignment) consumes.
+Set Kafka client properties under `pekko.kafka.consumer.kafka-clients`.
+
+* **Classic** (`group.protocol=classic`, the Kafka 4.x client default): select client-side assignors with
+  @extref:[`partition.assignment.strategy`](kafka:/configuration/consumer-configs/#partition.assignment.strategy)
+  or the assignment-strategy methods on `ConsumerSettings`. We recommend explicitly selecting an assignor,
+  such as @javadoc[CooperativeStickyAssignor](org.apache.kafka.clients.consumer.CooperativeStickyAssignor)
+  for cooperative rebalancing. Kafka's default list includes this assignor but prefers `RangeAssignor`,
+  which uses eager rebalancing. Follow the [Kafka upgrade guide](https://kafka.apache.org/30/getting-started/upgrade/#notable-changes-in-300)
+  before changing the assignor of an existing group.
+* **Consumer** (`group.protocol=consumer`, opt-in with a broker that supports it): Kafka assigns partitions
+  on the broker. Remove any explicit `partition.assignment.strategy` and do not use the `ConsumerSettings`
+  methods that set it. Optionally set @extref:[`group.remote.assignor`](kafka:/configuration/consumer-configs/#group.remote.assignor)
+  to a broker-configured assignor name such as `uniform`, not a Java class name. If it is unset, the broker
+  chooses the default. See the @extref:[Kafka consumer rebalance protocol guide](kafka:/operations/consumer-rebalance-protocol/)
+  for migration requirements.
 
 
 ### Programmatic construction

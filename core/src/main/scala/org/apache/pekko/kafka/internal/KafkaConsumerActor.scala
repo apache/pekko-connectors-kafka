@@ -741,17 +741,9 @@ import scala.util.control.NonFatal
   }
 
   /**
-   * Copied from the implemented interface: "
-   * These methods will be called after the partition re-assignment completes and before the
-   * consumer starts fetching data, and only as the result of a `poll` call.
-   *
-   * It is guaranteed that all the processes in a consumer group will execute their
-   * `onPartitionsRevoked` callback before any instance executes its
-   * `onPartitionsAssigned` callback.
-   * "
-   *
-   * So these methods are always called on the same thread as the actor and we're safe to
-   * touch internal state.
+   * Kafka runs rebalance callbacks on the caller's thread, so they can access state owned by this actor.
+   * Do not assume a group-wide barrier between revoke and assign callbacks: ordering depends on the
+   * group protocol and its assignor.
    */
   private[KafkaConsumerActor] sealed trait RebalanceListener
       extends ConsumerRebalanceListener
