@@ -22,7 +22,8 @@ Factory methods for all subscriptions can be found in the @apidoc[Subscriptions$
 
 ### Topic
 
-Subscribes to one or more topics. Partitions will be assigned automatically by the Kafka Client.
+Subscribes to one or more topics. Kafka assigns partitions automatically according to the group's
+@ref[partition assignment strategy](consumer.md#partition-assignment-strategies).
 
 Scala
 : @@ snip [snip](/tests/src/test/scala/docs/scaladsl/AssignmentSpec.scala) { #single-topic }

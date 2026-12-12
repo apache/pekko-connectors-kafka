@@ -31,10 +31,14 @@ Apache Pekko Connectors Kafka's @apidoc[PartitionAssignmentHandler] expects call
 
 1. `onRevoke` is called when the Kafka broker revokes partitions from this consumer
 1. `onAssign` is called when the Kafka broker assigns partitions to this consumer
-1. `onLost` is called when partition metadata has changed and partitions no longer exist.  This can occur if a topic is deleted or if the leader's metadata is stale. For details see [KIP-429 Incremental Rebalance Protocol](https://cwiki.apache.org/confluence/display/KAFKA/KIP-429%3A+Kafka+Consumer+Incremental+Rebalance+Protocol).
+1. `onLost` is called when the consumer loses ownership without a normal revocation, for example after its session expires.
+   The partitions may already belong to another consumer.
 1. `onStop` is called when the Apache Pekko Connectors Kafka consumer source is about to stop
 
-Rebalancing starts with revoking partitions from all consumers in a consumer group and assigning all partitions to consumers in a second phase. During rebalance no consumer within that consumer group receives any messages.
+With a classic group using an eager assignor, consumers revoke all of their partitions before receiving new assignments.
+With a classic cooperative assignor, a consumer keeps its other assignments and revokes only partitions it is losing.
+The `consumer` group protocol also rebalances incrementally, but the broker runs the assignor.
+See @ref[Partition assignment strategies](consumer.md#partition-assignment-strategies) for configuration and migration guidance.
 
 The @apidoc[PartitionAssignmentHandler] is Apache Pekko Connectors Kafka's replacement of the Kafka client library's @javadoc[ConsumerRebalanceListener](org.apache.kafka.clients.consumer.ConsumerRebalanceListener).
 

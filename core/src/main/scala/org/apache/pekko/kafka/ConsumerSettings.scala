@@ -312,31 +312,38 @@ class ConsumerSettings[K, V] @InternalApi private[kafka] (
 
   /**
    * Scala API:
-   * A list of class names or class types, ordered by preference, of supported
-   * partition assignment strategies that the client will use to distribute
-   * partition ownership amongst consumer instances when group management is used.
+   * Sets client-side partition assignor class names in preference order for group-managed subscriptions
+   * using `group.protocol=classic`.
    *
-   * See https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy
+   * Do not use this method with `group.protocol=consumer`. To select a broker-side assignor with that
+   * protocol, set `group.remote.assignor` to the configured assignor name instead.
+   *
+   * See [[https://kafka.apache.org/44/configuration/consumer-configs/#partition.assignment.strategy Kafka configuration]].
    */
   def withPartitionAssignmentStrategies(strategies: List[String]): ConsumerSettings[K, V] =
     withProperty(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, strategies.mkString(","))
 
   /**
    * Java API:
-   * A list of class names or class types, ordered by preference, of supported
-   * partition assignment strategies that the client will use to distribute
-   * partition ownership amongst consumer instances when group management is used.
+   * Sets client-side partition assignor class names in preference order for group-managed subscriptions
+   * using `group.protocol=classic`.
    *
-   * See https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy
+   * Do not use this method with `group.protocol=consumer`. To select a broker-side assignor with that
+   * protocol, set `group.remote.assignor` to the configured assignor name instead.
+   *
+   * See [[https://kafka.apache.org/44/configuration/consumer-configs/#partition.assignment.strategy Kafka configuration]].
    */
   def withPartitionAssignmentStrategies(strategies: Array[String]): ConsumerSettings[K, V] =
     withPartitionAssignmentStrategies(strategies.toList)
 
   /**
-   * Sets the `CooperativeStickyAssignor` assignment strategy.
+   * Sets `CooperativeStickyAssignor` as the only client-side assignor for group-managed subscriptions
+   * using `group.protocol=classic`.
    *
-   * @see https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy
-   * @see https://kafka.apache.org/33/documentation.html#upgrade_300_notable
+   * Do not use this method with `group.protocol=consumer`, which uses a broker-side assignor.
+   *
+   * Before changing an existing group's assignor, see the
+   * [[https://kafka.apache.org/30/getting-started/upgrade/#notable-changes-in-300 Kafka upgrade guide]].
    */
   def withPartitionAssignmentStrategyCooperativeStickyAssignor(): ConsumerSettings[K, V] =
     withProperty(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG,

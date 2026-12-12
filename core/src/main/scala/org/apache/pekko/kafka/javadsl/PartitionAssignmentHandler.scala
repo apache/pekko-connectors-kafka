@@ -50,10 +50,11 @@ trait PartitionAssignmentHandler {
   def onAssign(assignedTps: java.util.Set[TopicPartition], consumer: RestrictedConsumer): Unit
 
   /**
-   * Called when partition metadata has changed and partitions no longer exist.  This can occur if a topic is deleted or if the leader's metadata is stale.
+   * Called when this consumer loses ownership of partitions without a normal revocation, for example after
+   * its session expires. The partitions may already be assigned to another consumer.
    * See [[org.apache.kafka.clients.consumer.ConsumerRebalanceListener#onPartitionsLost]]
    *
-   * @param lostTps The list of partitions that are no longer valid
+   * @param lostTps The partitions this consumer has lost
    * @param consumer The [[pekko.kafka.RestrictedConsumer]] gives some access to the internally used [[org.apache.kafka.clients.consumer.Consumer Consumer]]
    */
   def onLost(lostTps: java.util.Set[TopicPartition], consumer: RestrictedConsumer): Unit
