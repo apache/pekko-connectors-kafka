@@ -87,6 +87,18 @@ The format of these settings files are described in the [Typesafe Config Documen
 
 See Kafka's @javadoc[KafkaProducer](org.apache.kafka.clients.producer.KafkaProducer) and @javadoc[ProducerConfig](org.apache.kafka.clients.producer.ProducerConfig) for more details regarding settings.
 
+### Idempotence with older brokers
+
+Kafka's producer enables idempotence by default when the producer settings do not conflict with it.
+On compatible brokers older than 2.8, a non-transactional idempotent producer also needs the cluster-level
+`IDEMPOTENT_WRITE` permission when authorization is enabled. If the producer is denied, check its
+permissions with your Kafka administrator or upgrade the brokers rather than disabling idempotence.
+Without idempotence, producer retries can write duplicate records.
+
+This does not change the settings for @ref[transactional producers](transactions.md), which require idempotence.
+See the [Kafka upgrade notes](https://kafka.apache.org/39/getting-started/upgrade/#notable-changes-in-301)
+for the broker compatibility details.
+
 
 ## Producer as a Sink
 
