@@ -132,13 +132,7 @@ class TestcontainersKafkaEndpointSpec extends AnyWordSpec with Matchers {
         val failure = new IllegalStateException("test startup failure")
         val clusters = mockClusters { (cluster, count) =>
           Mockito.when(cluster.getBootstrapServers).thenReturn(if (count == 1) endpoint else replacementEndpoint)
-          if (count == 2) {
-            // Model KafkaContainerCluster.start stopping its own partially started containers.
-            Mockito.doAnswer { _ =>
-              cluster.stop()
-              throw failure
-            }.when(cluster).start()
-          }
+          if (count == 2) Mockito.doThrow(failure).when(cluster).start()
         }
         try {
           fixture.startCluster() shouldBe endpoint
@@ -150,7 +144,9 @@ class TestcontainersKafkaEndpointSpec extends AnyWordSpec with Matchers {
           (intercept[IllegalStateException](fixture.startCluster()) should be).theSameInstanceAs(failure)
           assertFailedStart(fixture)
           fixture.stopCluster()
-          Mockito.verify(clusters.constructed().get(1)).stop()
+          val failedCluster = clusters.constructed().get(1)
+          Mockito.verify(failedCluster, Mockito.never()).stop()
+          val _ = Mockito.verify(failedCluster, Mockito.never()).getBootstrapServers
 
           fixture.startCluster() shouldBe replacementEndpoint
           fixture.bootstrapServers shouldBe replacementEndpoint
