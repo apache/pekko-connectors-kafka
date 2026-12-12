@@ -22,16 +22,17 @@ import java.util.stream.IntStream;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
-// #testkit
 import org.apache.pekko.Done;
+// #testkit
 import org.apache.pekko.actor.ActorSystem;
+// #testkit
 import org.apache.pekko.kafka.AutoSubscription;
 import org.apache.pekko.kafka.ManualSubscription;
 import org.apache.pekko.kafka.ProducerMessage;
 import org.apache.pekko.kafka.Subscriptions;
 import org.apache.pekko.kafka.javadsl.Consumer;
-// #testkit
 import org.apache.pekko.kafka.javadsl.Producer;
+// #testkit
 import org.apache.pekko.kafka.testkit.TestcontainersKafkaTest;
 // #testkit
 import org.apache.pekko.kafka.tests.javadsl.LogCapturingExtension;
@@ -39,19 +40,20 @@ import org.apache.pekko.stream.javadsl.Sink;
 import org.apache.pekko.stream.javadsl.Source;
 // #testkit
 import org.apache.pekko.testkit.javadsl.TestKit;
-// #testkit
 import org.junit.jupiter.api.AfterAll;
+// #testkit
 import org.junit.jupiter.api.Test;
+// #testkit
 import org.junit.jupiter.api.TestInstance;
+// #testkit
 import org.junit.jupiter.api.extension.ExtendWith;
 
 // #testkit
-
-// #testkit
-
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+// #testkit
 @SuppressWarnings("unchecked")
 @ExtendWith(LogCapturingExtension.class)
+// #testkit
 class AssignmentTest extends TestcontainersKafkaTest {
 
   private static final ActorSystem sys = ActorSystem.create("AssignmentTest");

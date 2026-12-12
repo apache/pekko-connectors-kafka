@@ -22,10 +22,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 
 /**
- * JUnit 5 aka Jupiter base-class with some convenience for accessing a Kafka broker. Extending
- * classes must be annotated with `@TestInstance(Lifecycle.PER_CLASS)` to create a single instance
- * of the test class with `@BeforeAll` and `@AfterAll` annotated methods called by the test
- * framework.
+ * JUnit Jupiter base class for accessing a Kafka broker. Annotate subclasses with
+ * {@code @TestInstance(Lifecycle.PER_CLASS)} so the test framework can call non-static
+ * {@code @BeforeAll} and {@code @AfterAll} methods on the test instance.
  */
 @SuppressWarnings("unchecked")
 public abstract class KafkaTest extends BaseKafkaTest {
