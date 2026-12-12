@@ -25,7 +25,7 @@ object Versions {
   val pekkoManagementVersionForDocs = "current"
 
   val kafkaVersion = "4.4.0"
-  val KafkaVersionForDocs = "43"
+  val KafkaVersionForDocs = "44"
 
   val mockitoVersion = "5.25.0"
   val scalaTestVersion = "3.2.20"

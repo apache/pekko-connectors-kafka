@@ -89,10 +89,10 @@ Set Kafka client properties under `pekko.kafka.consumer.kafka-clients`.
 
 * **Classic** (`group.protocol=classic`, the Kafka 4.x client default): select client-side assignors with
   @extref:[`partition.assignment.strategy`](kafka:/configuration/consumer-configs/#partition.assignment.strategy)
-  or the assignment-strategy methods on `ConsumerSettings`. Kafka's default list prefers `RangeAssignor`,
-  which uses eager rebalancing. The presence of
-  @javadoc[CooperativeStickyAssignor](org.apache.kafka.clients.consumer.CooperativeStickyAssignor) in that list
-  does not enable cooperative rebalancing. Follow the [Kafka upgrade guide](https://kafka.apache.org/30/getting-started/upgrade/#notable-changes-in-300)
+  or the assignment-strategy methods on `ConsumerSettings`. We recommend explicitly selecting an assignor,
+  such as @javadoc[CooperativeStickyAssignor](org.apache.kafka.clients.consumer.CooperativeStickyAssignor)
+  for cooperative rebalancing. Kafka's default list includes this assignor but prefers `RangeAssignor`,
+  which uses eager rebalancing. Follow the [Kafka upgrade guide](https://kafka.apache.org/30/getting-started/upgrade/#notable-changes-in-300)
   before changing the assignor of an existing group.
 * **Consumer** (`group.protocol=consumer`, opt-in with a broker that supports it): Kafka assigns partitions
   on the broker. Remove any explicit `partition.assignment.strategy` and do not use the `ConsumerSettings`
