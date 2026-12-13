@@ -29,7 +29,7 @@ object Versions {
 
   val mockitoVersion = "5.25.0"
   val scalaTestVersion = "3.2.20"
-  val scalaPBVersion = "0.11.22"
+  val scalaPBVersion = "1.0.0"
   val testcontainersVersion = "1.21.4"
   val logbackVersion = "1.6.8"
   val slf4jVersion = "2.0.20"
