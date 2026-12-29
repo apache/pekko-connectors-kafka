@@ -94,12 +94,6 @@ trait KafkaTestKit {
 
   val settings = KafkaTestkitSettings(system)
 
-  private lazy val adminDefaults: java.util.Map[String, AnyRef] = {
-    val config = new java.util.HashMap[String, AnyRef]()
-    config.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers)
-    config
-  }
-
   private var adminClientVar: Admin = null
 
   /**
@@ -119,7 +113,7 @@ trait KafkaTestKit {
    */
   def setUpAdminClient(): Unit =
     if (adminClientVar == null) {
-      adminClientVar = Admin.create(adminDefaults)
+      adminClientVar = Admin.create(KafkaTestKit.adminDefaultsMap(bootstrapServers))
     }
 
   /**
@@ -127,8 +121,10 @@ trait KafkaTestKit {
    */
   def cleanUpAdminClient(): Unit =
     if (adminClientVar != null) {
-      adminClientVar.close(Duration.ofSeconds(60))
+      val adminClientToClose = adminClientVar
+      // drop the reference first so that a failing close does not leave a closed client behind
       adminClientVar = null
+      adminClientToClose.close(Duration.ofSeconds(60))
     }
 
   /**
@@ -189,13 +185,21 @@ trait KafkaTestKit {
   }
 
   def sleepMillis(ms: Long, msg: String): Unit = {
-    log.debug(s"sleeping $ms ms $msg")
+    log.debug("sleeping {} ms {}", ms, msg)
     Thread.sleep(ms)
   }
 
   def sleepSeconds(s: Int, msg: String): Unit = {
-    log.debug(s"sleeping $s s $msg")
+    log.debug("sleeping {} s {}", s, msg)
     Thread.sleep(s * 1000L)
+  }
+}
+
+object KafkaTestKit {
+  private[internal] def adminDefaultsMap(bootstrapServers: String): java.util.Map[String, AnyRef] = {
+    val config = new java.util.HashMap[String, AnyRef]()
+    config.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers)
+    config
   }
 }
 

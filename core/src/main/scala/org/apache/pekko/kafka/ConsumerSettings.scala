@@ -94,6 +94,24 @@ object ConsumerSettings {
     val drainingCheckInterval = config.getDuration("eos-draining-check-interval").toScala
     val connectionCheckerSettings = ConnectionCheckerSettings(config.getConfig(ConnectionCheckerSettings.configPath))
     val partitionHandlerWarning = config.getDuration("partition-handler-warning").toScala
+    require(pollInterval > Duration.Zero, "poll-interval must be positive")
+    // zero is a documented value for poll-timeout (non-blocking poll) and
+    // stop-timeout (streams using `DrainingControl`)
+    require(pollTimeout >= Duration.Zero, "poll-timeout must not be negative")
+    require(stopTimeout >= Duration.Zero, "stop-timeout must not be negative")
+    require(closeTimeout > Duration.Zero, "close-timeout must be positive")
+    require(commitTimeout > Duration.Zero, "commit-timeout must be positive")
+    require(commitTimeWarning > Duration.Zero, "commit-time-warning must be positive")
+    commitRefreshInterval match {
+      case fd: FiniteDuration => require(fd > Duration.Zero, "commit-refresh-interval must be positive when finite")
+      case _                  => // infinite is valid
+    }
+    require(waitClosePartition > Duration.Zero, "wait-close-partition must be positive")
+    require(positionTimeout > Duration.Zero, "position-timeout must be positive")
+    require(offsetForTimesTimeout > Duration.Zero, "offset-for-times-timeout must be positive")
+    require(metadataRequestTimeout > Duration.Zero, "metadata-request-timeout must be positive")
+    require(drainingCheckInterval > Duration.Zero, "eos-draining-check-interval must be positive")
+    require(partitionHandlerWarning > Duration.Zero, "partition-handler-warning must be positive")
     val resetProtectionThreshold = OffsetResetProtectionSettings(
       config.getConfig(OffsetResetProtectionSettings.configPath))
 
@@ -294,31 +312,38 @@ class ConsumerSettings[K, V] @InternalApi private[kafka] (
 
   /**
    * Scala API:
-   * A list of class names or class types, ordered by preference, of supported
-   * partition assignment strategies that the client will use to distribute
-   * partition ownership amongst consumer instances when group management is used.
+   * Sets client-side partition assignor class names in preference order for group-managed subscriptions
+   * using `group.protocol=classic`.
    *
-   * See https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy
+   * Do not use this method with `group.protocol=consumer`. To select a broker-side assignor with that
+   * protocol, set `group.remote.assignor` to the configured assignor name instead.
+   *
+   * See [[https://kafka.apache.org/44/configuration/consumer-configs/#partition.assignment.strategy Kafka configuration]].
    */
   def withPartitionAssignmentStrategies(strategies: List[String]): ConsumerSettings[K, V] =
     withProperty(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, strategies.mkString(","))
 
   /**
    * Java API:
-   * A list of class names or class types, ordered by preference, of supported
-   * partition assignment strategies that the client will use to distribute
-   * partition ownership amongst consumer instances when group management is used.
+   * Sets client-side partition assignor class names in preference order for group-managed subscriptions
+   * using `group.protocol=classic`.
    *
-   * See https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy
+   * Do not use this method with `group.protocol=consumer`. To select a broker-side assignor with that
+   * protocol, set `group.remote.assignor` to the configured assignor name instead.
+   *
+   * See [[https://kafka.apache.org/44/configuration/consumer-configs/#partition.assignment.strategy Kafka configuration]].
    */
   def withPartitionAssignmentStrategies(strategies: Array[String]): ConsumerSettings[K, V] =
     withPartitionAssignmentStrategies(strategies.toList)
 
   /**
-   * Sets the `CooperativeStickyAssignor` assignment strategy.
+   * Sets `CooperativeStickyAssignor` as the only client-side assignor for group-managed subscriptions
+   * using `group.protocol=classic`.
    *
-   * @see https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy
-   * @see https://kafka.apache.org/33/documentation.html#upgrade_300_notable
+   * Do not use this method with `group.protocol=consumer`, which uses a broker-side assignor.
+   *
+   * Before changing an existing group's assignor, see the
+   * [[https://kafka.apache.org/30/getting-started/upgrade/#notable-changes-in-300 Kafka upgrade guide]].
    */
   def withPartitionAssignmentStrategyCooperativeStickyAssignor(): ConsumerSettings[K, V] =
     withProperty(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG,
@@ -667,8 +692,7 @@ class ConsumerSettings[K, V] @InternalApi private[kafka] (
       propertiesWithMandatoryKeys + (ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG -> "undefined")
     }
     val kafkaClients =
-      ConfigSettings.serializeAndMaskKafkaProperties(myProperties,
-        new org.apache.kafka.clients.consumer.ConsumerConfig(_))
+      ConfigSettings.serializeAndMaskKafkaProperties(myProperties, ConfigSettings.consumerVisibleKafkaPropertyNames)
     "org.apache.pekko.kafka.ConsumerSettings(" +
     s"properties=$kafkaClients," +
     s"keyDeserializer=$keyDeserializerOpt," +

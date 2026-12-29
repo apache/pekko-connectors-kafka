@@ -1,3 +1,12 @@
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one or more
+  license agreements; and to You under the Apache License, version 2.0:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+  This file is part of the Apache Pekko project, which was derived from Akka.
+-->
+
 # Overview
 
 The [Apache Pekko Kafka Connector project](https://pekko.apache.org/docs/pekko-connectors-kafka/current/) is an open source initiative to implement stream-aware and reactive integration pipelines for Java and Scala. It is built on top of @extref[Pekko Streams](pekko:stream/index.html), and has been designed from the ground up to understand streaming natively and provide a DSL for reactive and stream-oriented programming, with built-in support for backpressure. Apache Pekko Streams is a [Reactive Streams](https://www.reactive-streams.org/) and JDK 9+ @extref[java.util.concurrent.Flow](java-docs:docs/api/java.base/java/util/concurrent/Flow.html)-compliant implementation and therefore @extref[fully interoperable](pekko:general/stream/stream-design.html#interoperation-with-other-reactive-streams-implementations) with other implementations.
@@ -12,7 +21,11 @@ This **Apache Pekko Connectors Kafka connector** lets you connect [Apache Kafka]
 
 | Kafka client                                                            | Scala Versions | Apache Pekko version | Apache Pekko Connectors Kafka Connector
 |-------------------------------------------------------------------------|----------------|----------------------|-------------------------
+| 4.4.0+ | 2.13, 3.3  | 2.0.0+            | 2.0.0
+| 3.9.2+ | 2.12, 2.13, 3.3  | 1.1.0+ (but 1.0.0+ should be ok)            | 1.2.0
 | 3.7.1+ | 2.12, 2.13, 3.3  | 1.1.0+ (but 1.0.0+ should be ok)            | 1.1.0
+
+Apache Pekko Connectors Kafka 2.x requires Java 17 or later. See the @ref:[migration guide](migration-guide/migration-guide-1.x-2.x.md) when upgrading from 1.x.
 
 @@@ note
 
@@ -22,7 +35,7 @@ These clients can communicate with brokers that are version 2.1.0 or newer. Olde
 
 Check even Confluent's [Versions and Interoperability](https://docs.confluent.io/platform/current/installation/versions-interoperability.html) page for more details. 
 
--- @extref:[Javadoc for `KafkaConsumer`](kafka:/javadoc/index.html?org/apache/kafka/clients/consumer/KafkaConsumer.html)
+-- @extref:[Javadoc for `KafkaConsumer`](kafka:/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html)
 
 @@@
 
@@ -39,7 +52,7 @@ Check even Confluent's [Versions and Interoperability](https://docs.confluent.io
   version2=PekkoVersion
 }
 
-This connector depends on Apache Pekko 1.0.x and note that it is important that all `pekko-*` dependencies are in the same version, so it is recommended to depend on them explicitly to avoid problems with transient dependencies causing an unlucky mix of versions.
+This connector depends on Apache Pekko 2.0.x and note that it is important that all `pekko-*` dependencies are in the same version, so it is recommended to depend on them explicitly to avoid problems with transient dependencies causing an unlucky mix of versions.
 
 Apache Pekko Connectors Kafka APIs accept a typed @apidoc[org.apache.pekko.actor.typed.ActorSystem] or a classic @apidoc[org.apache.pekko.actor.ActorSystem] because both implement the @apidoc[org.apache.pekko.actor.ClassicActorSystemProvider] @scala[trait]@java[interface].
 There are some Apache Pekko Connectors Kafka APIs that only accept classic a @apidoc[org.apache.pekko.actor.ActorRef], such as the @ref[rebalance listener](./consumer-rebalance.md) API, but otherwise there is no difference between running Apache Pekko Connectors Kafka and any other Apache Pekko Streams implementation with a typed @apidoc[org.apache.pekko.actor.typed.ActorSystem]. 
@@ -50,7 +63,7 @@ The table below shows Apache Pekko Connectors Kafka's direct dependencies and th
 @@dependencies { projectId="core" }
 
 * Apache Pekko Streams $pekko.version$ @extref[documentation](pekko:stream/index.html) and [sources](https://github.com/apache/pekko)
-* Apache Kafka client $kafka.version$ @extref[documentation](kafka:/documentation#index) and [sources](https://github.com/apache/kafka)
+* Apache Kafka client $kafka.version$ @extref[documentation](kafka:/getting-started/introduction/) and [sources](https://github.com/apache/kafka)
 
 
 ## Scala and Java APIs
@@ -78,6 +91,7 @@ We want Apache Pekko and Apache Pekko Connectors to strive in a welcoming and op
 @@@ index
 
 * [release notes](release-notes/index.md)
+* [Migration Guide 1.x to 2.x](migration-guide/migration-guide-1.x-2.x.md)
 * [License Report](license-report.md)
 
 @@@

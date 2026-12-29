@@ -1,6 +1,15 @@
 ---
 project.description: Produce messages to Apache Kafka topics from Apache Pekko Streams with Apache Pekko Connectors Kafka.
 ---
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one or more
+  license agreements; and to You under the Apache License, version 2.0:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+  This file is part of the Apache Pekko project, which was derived from Akka.
+-->
+
 # Producer
 
 A producer publishes messages to Kafka topics. The message itself contains information about what topic and partition to publish to so you can publish to different topics with the same producer.
@@ -55,6 +64,12 @@ When creating a producer stream you need to pass in @apidoc[ProducerSettings$] t
 * serializers for the keys and values
 * tuning parameters
 
+`ProducerSettings.toString` hides the values of Kafka password properties and properties not recognized by Kafka's
+producer configuration. A few well-known extension properties that hold no secrets, such as the Confluent
+Schema Registry `specific.avro.reader` and `auto.register.schemas`, stay visible. `schema.registry.url` is always
+hidden because a URL can carry credentials. Rendering the diagnostic string does not validate the properties. All properties are still
+passed unchanged to the Kafka client.
+
 Scala
 : @@ snip [snip](/tests/src/test/scala/docs/scaladsl/ProducerExample.scala) { #settings }
 
@@ -71,6 +86,18 @@ The format of these settings files are described in the [Typesafe Config Documen
 @apidoc[ProducerSettings$] can also be created from any other `Config` section with the same layout as above.
 
 See Kafka's @javadoc[KafkaProducer](org.apache.kafka.clients.producer.KafkaProducer) and @javadoc[ProducerConfig](org.apache.kafka.clients.producer.ProducerConfig) for more details regarding settings.
+
+### Idempotence with older brokers
+
+Kafka's producer enables idempotence by default when the producer settings do not conflict with it.
+On compatible brokers older than 2.8, a non-transactional idempotent producer also needs the cluster-level
+`IDEMPOTENT_WRITE` permission when authorization is enabled. If the producer is denied, check its
+permissions with your Kafka administrator or upgrade the brokers rather than disabling idempotence.
+Without idempotence, producer retries can write duplicate records.
+
+This does not change the settings for @ref[transactional producers](transactions.md), which require idempotence.
+See the [Kafka upgrade notes](https://kafka.apache.org/39/getting-started/upgrade/#notable-changes-in-301)
+for the broker compatibility details.
 
 
 ## Producer as a Sink

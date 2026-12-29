@@ -1,6 +1,15 @@
 ---
 project.description: Apache Pekko Connectors Kafka provides Testcontainers support for running a Kafka cluster locally using Docker containers.
 ---
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one or more
+  license agreements; and to You under the Apache License, version 2.0:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+  This file is part of the Apache Pekko project, which was derived from Akka.
+-->
+
 # Testing with a Docker Kafka cluster
 
 The [Testcontainers](https://www.testcontainers.org/) project contains a nice API to start and stop Apache Kafka in Docker containers. 
@@ -23,6 +32,7 @@ To change defaults for all settings update the appropriate configuration in `pek
 
 You can override all these defaults in code and per test class. 
 By applying settings in code you can also configure the Kafka and ZooKeeper containers themselves.
+Configuration callbacks can access the containers before startup. On a Scala test fixture, read `kafkaPort` and `bootstrapServers` only after the cluster starts successfully. After an exception during configuration, startup, or endpoint discovery, the fixture no longer exposes the failed cluster's containers or broker endpoints, and you can retry startup.
 
 For example, the following demonstrates creating a 3 Broker Kafka cluster and disables the automatic topic creation broker configuration using environment variables.
 
@@ -49,7 +59,7 @@ Scala
 Java
 : @@snip [snip](/java-tests/src/test/java/docs/javadsl/SchemaRegistrySerializationTest.java) { #schema-registry-settings }
 
-You can retrieve the Schema Registry URL in your test configuration by calling `getSchemaRegistryUrl()` or `schemaRegistryUrl`.
+After the cluster starts with Schema Registry enabled, `getSchemaRegistryUrl()` (Java) or `schemaRegistryUrl` (Scala) returns the URL of its registry. The Scala testkit also exposes `getSchemaRegistryUrl`, including when test classes share a cluster.
 
 ## Testing with a Docker Kafka cluster from Java code
 
@@ -64,13 +74,16 @@ The Testcontainers dependency must be added to your project explicitly.
   scope=test
 }
 
-The example below shows skeleton test classes for JUnit 4 and JUnit 5. The Kafka broker will start before the first test and be stopped after all test classes are finished.
+For new tests, use `org.apache.pekko.kafka.testkit.TestcontainersKafkaTest` with JUnit Jupiter 6 configured in
+your build. Annotate the subclass with `@TestInstance(TestInstance.Lifecycle.PER_CLASS)` so JUnit can run the
+testkit's non-static lifecycle methods. Existing JUnit 4 suites can still use the deprecated
+`org.apache.pekko.kafka.testkit.TestcontainersKafkaJunit4Test`.
 
-Java JUnit 4
+The broker is started when the testkit first needs it and can be shared by multiple test classes.
+Call `stopKafka()` if a class needs to stop the shared broker explicitly.
+
+Java (JUnit Jupiter)
 : @@snip [snip](/java-tests/src/test/java/docs/javadsl/AssignmentTest.java) { #testkit }
-
-Java JUnit 5
-: @@snip [snip](/java-tests/src/test/java/docs/javadsl/ProducerTest.java) { #testkit }
 
 
 ## Testing with a Docker Kafka cluster from Scala code

@@ -36,7 +36,8 @@ import org.apache.kafka.clients.consumer.{ ConsumerConfig, ConsumerGroupMetadata
 import org.apache.kafka.common.{ IsolationLevel, TopicPartition }
 
 import scala.concurrent.duration.FiniteDuration
-import scala.concurrent.{ Await, ExecutionContext, Future }
+import scala.concurrent.{ blocking, Await, ExecutionContext, Future }
+import scala.util.control.NonFatal
 
 /** Internal API */
 @InternalApi
@@ -130,7 +131,7 @@ private[internal] abstract class TransactionalSourceLogic[K, V, Msg](shape: Sour
         log.debug(s"Partitions drained ${partitions.mkString(",")}")
         ack.getOrElse(sender).tell(msg, sourceActor.ref)
       } else {
-        log.debug(s"Draining partitions {}", partitions)
+        log.debug("Draining partitions {}", partitions)
         materializer.scheduleOnce(
           consumerSettings.drainingCheckInterval,
           () => sourceActor.ref.tell(Drain(partitions, ack.orElse(Some(sender)), msg), sourceActor.ref))
@@ -172,6 +173,14 @@ private[internal] abstract class TransactionalSourceLogic[K, V, Msg](shape: Sour
       override def onAssign(assignedTps: Set[TopicPartition], consumer: RestrictedConsumer): Unit = ()
 
       // This is invoked in the KafkaConsumerActor thread when doing poll.
+      // It must block until the in-flight records of the revoked partitions are committed (or the
+      // commit timeout passes): Kafka continues the rebalance as soon as this callback returns, and
+      // the new owner of a partition starts from its last committed offset. Returning early lets a
+      // transaction that is still open for a revoked partition commit after the new owner has
+      // re-read the same records, which duplicates them in the output.
+      // It is also invoked from KafkaConsumer.close() after this stage may already have stopped,
+      // so it must use the captured `sourceActor` rather than `stageActor`, which throws once the
+      // stage has stopped. A throwing callback makes Kafka skip sending LeaveGroup on close.
       override def onRevoke(revokedTps: Set[TopicPartition], consumer: RestrictedConsumer): Unit =
         if (waitForDraining(revokedTps)) {
           sourceActor.ref.tell(Revoked(revokedTps.toList), consumerActor)
@@ -192,10 +201,10 @@ private[internal] abstract class TransactionalSourceLogic[K, V, Msg](shape: Sour
     import pekko.pattern.ask
     implicit val timeout: Timeout = Timeout(consumerSettings.commitTimeout)
     try {
-      Await.result(ask(stageActor.ref, Drain(partitions, None, Drained)), timeout.duration)
+      blocking(Await.result(ask(sourceActor.ref, Drain(partitions, None, Drained)), timeout.duration))
       true
     } catch {
-      case t: Throwable =>
+      case NonFatal(_) =>
         false
     }
   }
@@ -251,15 +260,17 @@ private[kafka] final class TransactionalSubSource[K, V](
           override def onAssign(assignedTps: Set[TopicPartition], consumer: RestrictedConsumer): Unit = ()
 
           // This is invoked in the KafkaConsumerActor thread when doing poll.
+          // It must block until the in-flight records of the revoked partitions are committed, see
+          // TransactionalSourceLogic.addToPartitionAssignmentHandler.
           override def onRevoke(revokedTps: Set[TopicPartition], consumer: RestrictedConsumer): Unit =
             if (revokedTps.isEmpty) ()
             else if (waitForDraining(revokedTps)) {
               subSources.values
                 .map(_.controlAndStageActor.stageActor)
-                .foreach(_.tell(Revoked(revokedTps.toList), stageActor.ref))
+                .foreach(_.tell(Revoked(revokedTps.toList), sourceActor.ref))
             } else {
-              sourceActor.ref.tell(Status.Failure(new Error("Timeout while draining")), stageActor.ref)
-              consumerActor.tell(KafkaConsumerActor.Internal.StopFromStage(id), stageActor.ref)
+              sourceActor.ref.tell(Status.Failure(new Error("Timeout while draining")), sourceActor.ref)
+              consumerActor.tell(KafkaConsumerActor.Internal.StopFromStage(id), sourceActor.ref)
             }
 
           override def onLost(lostTps: Set[TopicPartition], consumer: RestrictedConsumer): Unit =
@@ -273,14 +284,14 @@ private[kafka] final class TransactionalSubSource[K, V](
       private def waitForDraining(partitions: Set[TopicPartition]): Boolean = {
         import pekko.pattern.ask
         implicit val timeout: Timeout = Timeout(txConsumerSettings.commitTimeout)
+        implicit val ec: ExecutionContext = executionContext
         try {
           val drainCommandFutures =
             subSources.values.map(_.stageActor).map(ask(_, Drain(partitions, None, Drained)))
-          implicit val ec: ExecutionContext = executionContext
-          Await.result(Future.sequence(drainCommandFutures), timeout.duration)
+          blocking(Await.result(Future.sequence(drainCommandFutures), timeout.duration))
           true
         } catch {
-          case t: Throwable =>
+          case NonFatal(_) =>
             false
         }
       }
@@ -436,10 +447,10 @@ private final class TransactionalSubSourceStageLogic[K, V](
         log.debug(s"Partitions drained ${partitions.mkString(",")}")
         ack.getOrElse(sender) ! msg
       } else {
-        log.debug(s"Draining partitions {}", partitions)
+        log.debug("Draining partitions {}", partitions)
         materializer.scheduleOnce(
           consumerSettings.drainingCheckInterval,
-          () => subSourceActor.ref.tell(Drain(partitions, ack.orElse(Some(sender)), msg), stageActor.ref))
+          () => subSourceActor.ref.tell(Drain(partitions, ack.orElse(Some(sender)), msg), subSourceActor.ref))
       }
     case (sender, DrainingComplete) =>
       completeStage()

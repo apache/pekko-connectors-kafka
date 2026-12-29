@@ -430,8 +430,7 @@ import scala.util.control.NonFatal
     commitRefreshing = CommitRefreshing(settings.commitRefreshInterval, progressTrackingFactory)
     resetProtection = ConsumerResetProtection(log, settings.resetProtectionSettings, progressTrackingFactory)
     try {
-      if (log.isDebugEnabled)
-        log.debug(s"Creating Kafka consumer with ${settings.toString}")
+      log.debug("Creating Kafka consumer with {}", settings)
       consumer = settings.consumerFactory.apply(settings)
       context.become(regularReceive)
       unstashAll()
@@ -455,8 +454,16 @@ import scala.util.control.NonFatal
       case (ref, req) =>
         ref ! Messages(req.requestId, Iterator.empty)
     }
-    partitionAssignmentHandler.postStop()
-    consumer.close(CloseOptions.timeout(settings.getCloseTimeout))
+    try {
+      partitionAssignmentHandler.postStop()
+    } catch {
+      case NonFatal(ex) => log.error(ex, "Partition assignment handler failed in `onStop`")
+    } finally {
+      // the consumer is only created once the settings have been applied
+      if (consumer != null) {
+        consumer.close(CloseOptions.timeout(settings.getCloseTimeout))
+      }
+    }
     super.postStop()
   }
 
@@ -602,7 +609,9 @@ import scala.util.control.NonFatal
 
             case e @ (_: RebalanceInProgressException | _: TimeoutException | _: CoordinatorLoadInProgressException) =>
               retryCommits(duration, e)
-            case e: RetriableCommitFailedException => retryCommits(duration, e.getCause)
+            case e: RetriableCommitFailedException =>
+              val cause = e.getCause
+              retryCommits(duration, if (cause eq null) e else cause)
 
             case commitException =>
               log.error("Kafka commit failed after={} ms, commitsInProgress={}, exception={}",
@@ -659,10 +668,12 @@ import scala.util.control.NonFatal
 
   private def processErrors(exception: Throwable): Unit = {
     val sendTo = (stageActorsMap.values ++ owner).toSet
-    log.debug(s"sending failure {} to {}", exception.getClass, sendTo.mkString(","))
+    if (log.isDebugEnabled)
+      log.debug("sending failure {} to {}", exception.getClass, sendTo.mkString(","))
     stageActorsMap.values.foreach { stageActorRef =>
       sendFailure(exception, stageActorRef)
     }
+    owner.foreach(_ ! Failure(exception))
   }
 
   private def handleMetadataRequest(req: Metadata.Request): Metadata.Response = req match {
@@ -730,17 +741,9 @@ import scala.util.control.NonFatal
   }
 
   /**
-   * Copied from the implemented interface: "
-   * These methods will be called after the partition re-assignment completes and before the
-   * consumer starts fetching data, and only as the result of a `poll` call.
-   *
-   * It is guaranteed that all the processes in a consumer group will execute their
-   * `onPartitionsRevoked` callback before any instance executes its
-   * `onPartitionsAssigned` callback.
-   * "
-   *
-   * So these methods are always called on the same thread as the actor and we're safe to
-   * touch internal state.
+   * Kafka runs rebalance callbacks on the caller's thread, so they can access state owned by this actor.
+   * Do not assume a group-wide barrier between revoke and assign callbacks: ordering depends on the
+   * group protocol and its assignor.
    */
   private[KafkaConsumerActor] sealed trait RebalanceListener
       extends ConsumerRebalanceListener

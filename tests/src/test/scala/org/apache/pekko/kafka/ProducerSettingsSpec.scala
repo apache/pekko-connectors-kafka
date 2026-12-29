@@ -103,6 +103,70 @@ class ProducerSettingsSpec
       (s should not).include("schlussel")
     }
 
+    "mask unregistered Kafka property values only in its diagnostic string" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.producer")
+      val key = "example.extension.label"
+      val value = "example-label-value"
+      val settings = ProducerSettings(conf, new ByteArraySerializer, new StringSerializer)
+        .withProperty("bootstrap.servers", "localhost:9092")
+        .withProperty(key, value)
+
+      val diagnostic = settings.toString
+      diagnostic should include(s"($key,[hidden])")
+      (diagnostic should not).include(value)
+      diagnostic should include("(bootstrap.servers,localhost:9092)")
+      settings.properties(key) shouldBe value
+    }
+
+    "render a known property even when its value is not valid Kafka config" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.producer")
+      val settings = ProducerSettings(conf, new ByteArraySerializer, new StringSerializer)
+        .withProperty("batch.size", "draft-value")
+
+      settings.toString should include("(batch.size,draft-value)")
+      settings.properties("batch.size") shouldBe "draft-value"
+    }
+
+    "show well-known extension properties that hold no secrets in its diagnostic string" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.producer")
+      val settings = ProducerSettings(conf, new ByteArraySerializer, new StringSerializer)
+        .withProperty("auto.register.schemas", "false")
+        .withProperty("specific.avro.reader", "true")
+        .withProperty("basic.auth.credentials.source", "USER_INFO")
+        .withProperty("basic.auth.user.info", "example-user:example-secret")
+
+      val diagnostic = settings.toString
+      diagnostic should include("(auto.register.schemas,false)")
+      diagnostic should include("(specific.avro.reader,true)")
+      diagnostic should include("(basic.auth.credentials.source,USER_INFO)")
+      diagnostic should include("(basic.auth.user.info,[hidden])")
+      (diagnostic should not).include("example-secret")
+    }
+
+    "hide the schema registry URL in its diagnostic string" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.producer")
+      val url = "http://first:8081,https://example-user:example-secret@second:8081/path?token=example-token"
+      val settings = ProducerSettings(conf, new ByteArraySerializer, new StringSerializer)
+        .withProperty("schema.registry.url", url)
+
+      val diagnostic = settings.toString
+      diagnostic should include("(schema.registry.url,[hidden])")
+      (diagnostic should not).include("first:8081")
+      (diagnostic should not).include("second:8081")
+      (diagnostic should not).include("example-user")
+      (diagnostic should not).include("example-secret")
+      (diagnostic should not).include("example-token")
+      settings.properties("schema.registry.url") shouldBe url
+    }
+
+    "render a property value that Kafka's validators reject" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.producer")
+      val settings = ProducerSettings(conf, new ByteArraySerializer, new StringSerializer)
+        .withProperty("acks", "bogus")
+
+      settings.toString should include("(acks,bogus)")
+    }
+
     "throw IllegalArgumentException if no value serializer defined" in {
       val conf = ConfigFactory
         .parseString(

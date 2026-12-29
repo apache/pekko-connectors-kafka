@@ -28,6 +28,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
 import scala.concurrent.ExecutionContext
+import scala.concurrent.duration.Duration
 
 class ConsumerSettingsSpec
     extends AnyWordSpec
@@ -155,6 +156,105 @@ class ConsumerSettingsSpec
       (s should not).include("geheim")
       s should include("ssl.keystore.key")
       (s should not).include("schlussel")
+    }
+
+    "mask unregistered Kafka property values only in its diagnostic string" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.consumer")
+      val key = "example.extension.label"
+      val value = "example-label-value"
+      val settings = ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+        .withProperty("bootstrap.servers", "localhost:9092")
+        .withProperty(key, value)
+
+      val diagnostic = settings.toString
+      diagnostic should include(s"($key,[hidden])")
+      (diagnostic should not).include(value)
+      diagnostic should include("(bootstrap.servers,localhost:9092)")
+      settings.properties(key) shouldBe value
+    }
+
+    "render a known property even when its value is not valid Kafka config" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.consumer")
+      val settings = ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+        .withProperty("max.poll.records", "draft-value")
+
+      settings.toString should include("(max.poll.records,draft-value)")
+      settings.properties("max.poll.records") shouldBe "draft-value"
+    }
+
+    "show well-known extension properties that hold no secrets in its diagnostic string" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.consumer")
+      val settings = ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+        .withProperty("auto.register.schemas", "false")
+        .withProperty("specific.avro.reader", "true")
+        .withProperty("basic.auth.credentials.source", "USER_INFO")
+        .withProperty("basic.auth.user.info", "example-user:example-secret")
+
+      val diagnostic = settings.toString
+      diagnostic should include("(auto.register.schemas,false)")
+      diagnostic should include("(specific.avro.reader,true)")
+      diagnostic should include("(basic.auth.credentials.source,USER_INFO)")
+      diagnostic should include("(basic.auth.user.info,[hidden])")
+      (diagnostic should not).include("example-secret")
+    }
+
+    "hide the schema registry URL in its diagnostic string" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.consumer")
+      val url = "http://first:8081,https://example-user:example-secret@second:8081/path?token=example-token"
+      val settings = ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+        .withProperty("schema.registry.url", url)
+
+      val diagnostic = settings.toString
+      diagnostic should include("(schema.registry.url,[hidden])")
+      (diagnostic should not).include("first:8081")
+      (diagnostic should not).include("second:8081")
+      (diagnostic should not).include("example-user")
+      (diagnostic should not).include("example-secret")
+      (diagnostic should not).include("example-token")
+      settings.properties("schema.registry.url") shouldBe url
+    }
+
+    "render a property value that Kafka's validators reject" in {
+      val conf = ConfigFactory.load().getConfig("pekko.kafka.consumer")
+      val settings = ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+        .withProperty("auto.offset.reset", "bogus")
+
+      settings.toString should include("(auto.offset.reset,bogus)")
+    }
+
+    "accept a zero stop-timeout and poll-timeout in config" in {
+      val conf = ConfigFactory
+        .parseString("""
+        pekko.kafka.consumer.stop-timeout = 0 seconds
+        pekko.kafka.consumer.poll-timeout = 0 ms
+        """)
+        .withFallback(ConfigFactory.load())
+        .getConfig("pekko.kafka.consumer")
+      val settings = ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+      settings.stopTimeout should ===(Duration.Zero)
+      settings.pollTimeout should ===(Duration.Zero)
+    }
+
+    "reject a negative stop-timeout in config" in {
+      val conf = ConfigFactory
+        .parseString("pekko.kafka.consumer.stop-timeout = -1 ms")
+        .withFallback(ConfigFactory.load())
+        .getConfig("pekko.kafka.consumer")
+      val exception = intercept[IllegalArgumentException] {
+        ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+      }
+      exception.getMessage should ===("requirement failed: stop-timeout must not be negative")
+    }
+
+    "reject a negative poll-timeout in config" in {
+      val conf = ConfigFactory
+        .parseString("pekko.kafka.consumer.poll-timeout = -1 ms")
+        .withFallback(ConfigFactory.load())
+        .getConfig("pekko.kafka.consumer")
+      val exception = intercept[IllegalArgumentException] {
+        ConsumerSettings(conf, new ByteArrayDeserializer, new StringDeserializer)
+      }
+      exception.getMessage should ===("requirement failed: poll-timeout must not be negative")
     }
 
     "throw IllegalArgumentException if no value deserializer defined" in {

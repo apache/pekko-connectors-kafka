@@ -1,6 +1,15 @@
 ---
 project.description: Consume messages from Apache Kafka in Apache Pekko Streams sources and their commit offsets to Kafka.
 ---
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one or more
+  license agreements; and to You under the Apache License, version 2.0:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+  This file is part of the Apache Pekko project, which was derived from Akka.
+-->
+
 # Consumer
 
 A consumer subscribes to Kafka topics and passes the messages into an Apache Pekko Stream.
@@ -51,21 +60,46 @@ When creating a consumer source you need to pass in @apidoc[ConsumerSettings] th
 * Kafka consumer tuning parameters
 * assignment strategies
 
+`ConsumerSettings.toString` hides the values of Kafka password properties and properties not recognized by Kafka's
+consumer configuration. A few well-known extension properties that hold no secrets, such as the Confluent
+Schema Registry `specific.avro.reader` and `auto.register.schemas`, stay visible. `schema.registry.url` is always
+hidden because a URL can carry credentials. Rendering the diagnostic string does not validate the properties. All properties are still
+passed unchanged to the Kafka client.
+
 Apache Pekko Connectors Kafka's defaults for all settings are defined in `reference.conf` which is included in the library JAR.
 
 Important consumer settings
 : | Setting   | Description                                  |
 |-------------|----------------------------------------------|
 | stop-timeout | The stage will delay stopping the internal actor to allow processing of messages already in the stream (required for successful committing). This can be set to 0 for streams using @apidoc[Consumer.DrainingControl] |
-| kafka-clients | Section for properties passed unchanged to the Kafka client (see @extref:[Kafka's Consumer Configs](kafka:/documentation.html#consumerconfigs)) |
+| kafka-clients | Section for properties passed unchanged to the Kafka client (see @extref:[Kafka's Consumer Configs](kafka:/configuration/consumer-configs/)) |
 | connection-checker | Configuration to let the stream fail if the connection to the Kafka broker fails. |
-
-Explicitly selecting a [Consumer Assignment Strategy](https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy) such as @javadoc[CooperativeStickyAssignor](org.apache.kafka.clients.consumer.CooperativeStickyAssignor) is recommended. They were introduced in [Kafka 3.0](https://kafka.apache.org/33/documentation.html#upgrade_300_notable). Please check the [Kafka upgrade guide](https://cwiki.apache.org/confluence/display/KAFKA/KIP-429:+Kafka+Consumer+Incremental+Rebalance+Protocol#KIP429:KafkaConsumerIncrementalRebalanceProtocol-Consumer) before changing it.
 
 reference.conf (HOCON)
 : @@ snip [snip](/core/src/main/resources/reference.conf) { #consumer-settings }
 
-The Kafka documentation @extref:[Consumer Configs](kafka:/documentation.html#consumerconfigs) lists the settings, their defaults and importance. More detailed explanations are given in the @javadoc[KafkaConsumer](org.apache.kafka.clients.consumer.KafkaConsumer) API and constants are defined in @javadoc[ConsumerConfig](org.apache.kafka.clients.consumer.ConsumerConfig) API.
+The Kafka documentation @extref:[Consumer Configs](kafka:/configuration/consumer-configs/) lists the settings, their defaults and importance. More detailed explanations are given in the @javadoc[KafkaConsumer](org.apache.kafka.clients.consumer.KafkaConsumer) API and constants are defined in @javadoc[ConsumerConfig](org.apache.kafka.clients.consumer.ConsumerConfig) API.
+
+
+### Partition assignment strategies
+
+The following settings apply to topic and pattern subscriptions that use group management.
+They do not change which partitions a @ref[manual subscription](subscription.md#manual-partition-assignment) consumes.
+Set Kafka client properties under `pekko.kafka.consumer.kafka-clients`.
+
+* **Classic** (`group.protocol=classic`, the Kafka 4.x client default): select client-side assignors with
+  @extref:[`partition.assignment.strategy`](kafka:/configuration/consumer-configs/#partition.assignment.strategy)
+  or the assignment-strategy methods on `ConsumerSettings`. We recommend explicitly selecting an assignor,
+  such as @javadoc[CooperativeStickyAssignor](org.apache.kafka.clients.consumer.CooperativeStickyAssignor)
+  for cooperative rebalancing. Kafka's default list includes this assignor but prefers `RangeAssignor`,
+  which uses eager rebalancing. Follow the [Kafka upgrade guide](https://kafka.apache.org/30/getting-started/upgrade/#notable-changes-in-300)
+  before changing the assignor of an existing group.
+* **Consumer** (`group.protocol=consumer`, opt-in with a broker that supports it): Kafka assigns partitions
+  on the broker. Remove any explicit `partition.assignment.strategy` and do not use the `ConsumerSettings`
+  methods that set it. Optionally set @extref:[`group.remote.assignor`](kafka:/configuration/consumer-configs/#group.remote.assignor)
+  to a broker-configured assignor name such as `uniform`, not a Java class name. If it is unset, the broker
+  chooses the default. See the @extref:[Kafka consumer rebalance protocol guide](kafka:/operations/consumer-rebalance-protocol/)
+  for migration requirements.
 
 
 ### Programmatic construction
@@ -101,7 +135,7 @@ The Kafka read offset can either be stored in Kafka (see below), or at a data st
 
 @apidoc[Consumer.plainSource](Consumer$) { java="#plainSource[K,V](settings:org.apache.pekko.kafka.ConsumerSettings[K,V],subscription:org.apache.pekko.kafka.Subscription):org.apache.pekko.stream.javadsl.Source[org.apache.kafka.clients.consumer.ConsumerRecord[K,V],pekko.kafka.javadsl.Consumer.Control]" scala="#plainSource[K,V](settings:org.apache.pekko.kafka.ConsumerSettings[K,V],subscription:org.apache.pekko.kafka.Subscription):org.apache.pekko.stream.scaladsl.Source[org.apache.kafka.clients.consumer.ConsumerRecord[K,V],org.apache.pekko.kafka.scaladsl.Consumer.Control]" } 
 and 
-@apidoc[Consumer.plainPartitionedManualOffsetSource](Consumer$) { java="#plainPartitionedManualOffsetSource[K,V](settings:org.apache.pekko.kafka.ConsumerSettings[K,V],subscription:org.apache.pekko.kafka.AutoSubscription,getOffsetsOnAssign:java.util.function.Function[java.util.Set[org.apache.kafka.common.TopicPartition],java.util.concurrent.CompletionStage[java.util.Map[org.apache.kafka.common.TopicPartition,Long]]]):org.apache.pekko.stream.javadsl.Source[org.apache.pekko.japi.Pair[org.apache.kafka.common.TopicPartition,org.apache.pekko.stream.javadsl.Source[org.apache.kafka.clients.consumer.ConsumerRecord[K,V],org.apache.pekko.NotUsed]],pekko.kafka.javadsl.Consumer.Control]" scala="#plainPartitionedManualOffsetSource[K,V](settings:org.apache.pekko.kafka.ConsumerSettings[K,V],subscription:org.apache.pekko.kafka.AutoSubscription,getOffsetsOnAssign:Set[org.apache.kafka.common.TopicPartition]=%3Escala.concurrent.Future[Map[org.apache.kafka.common.TopicPartition,Long]],onRevoke:Set[org.apache.kafka.common.TopicPartition]=%3EUnit):org.apache.pekko.stream.scaladsl.Source[(org.apache.kafka.common.TopicPartition,org.apache.pekko.stream.scaladsl.Source[org.apache.kafka.clients.consumer.ConsumerRecord[K,V],org.apache.pekko.NotUsed]),org.apache.pekko.kafka.scaladsl.Consumer.Control]" }
+@apidoc[Consumer.plainPartitionedManualOffsetSource](Consumer$) { java="#plainPartitionedManualOffsetSource[K,V](settings:org.apache.pekko.kafka.ConsumerSettings[K,V],subscription:org.apache.pekko.kafka.AutoSubscription,getOffsetsOnAssign:java.util.function.Function[_%3E:java.util.Set[org.apache.kafka.common.TopicPartition],_%3C:java.util.concurrent.CompletionStage[_%3C:java.util.Map[org.apache.kafka.common.TopicPartition,Long]]]):org.apache.pekko.stream.javadsl.Source[org.apache.pekko.japi.Pair[org.apache.kafka.common.TopicPartition,org.apache.pekko.stream.javadsl.Source[org.apache.kafka.clients.consumer.ConsumerRecord[K,V],org.apache.pekko.NotUsed]],pekko.kafka.javadsl.Consumer.Control]" scala="#plainPartitionedManualOffsetSource[K,V](settings:org.apache.pekko.kafka.ConsumerSettings[K,V],subscription:org.apache.pekko.kafka.AutoSubscription,getOffsetsOnAssign:Set[org.apache.kafka.common.TopicPartition]=%3Escala.concurrent.Future[Map[org.apache.kafka.common.TopicPartition,Long]],onRevoke:Set[org.apache.kafka.common.TopicPartition]=%3EUnit):org.apache.pekko.stream.scaladsl.Source[(org.apache.kafka.common.TopicPartition,org.apache.pekko.stream.scaladsl.Source[org.apache.kafka.clients.consumer.ConsumerRecord[K,V],org.apache.pekko.NotUsed]),org.apache.pekko.kafka.scaladsl.Consumer.Control]" }
 can be used to emit @javadoc[ConsumerRecord](org.apache.kafka.clients.consumer.ConsumerRecord) elements
 as received from the underlying @javadoc[KafkaConsumer](org.apache.kafka.clients.consumer.KafkaConsumer). They do not have support for committing offsets to Kafka. When using
 these Sources, either store an offset externally, or use auto-commit (note that auto-commit is disabled by default).

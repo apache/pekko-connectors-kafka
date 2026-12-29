@@ -82,6 +82,9 @@ object ProducerSettings {
     val parallelism = config.getInt("parallelism")
     val dispatcher = config.getString("use-dispatcher")
     val eosCommitInterval = config.getDuration("eos-commit-interval").toScala
+    require(closeTimeout > Duration.Zero, "close-timeout must be positive")
+    require(parallelism > 0, "parallelism must be positive")
+    require(eosCommitInterval > Duration.Zero, "eos-commit-interval must be positive")
     new ProducerSettings[K, V](
       properties,
       keySerializer,
@@ -398,8 +401,7 @@ class ProducerSettings[K, V] @InternalApi private[kafka] (
       propertiesWithMandatoryKeys + (ProducerConfig.BOOTSTRAP_SERVERS_CONFIG -> "undefined")
     }
     val kafkaClients =
-      ConfigSettings.serializeAndMaskKafkaProperties(myProperties,
-        new org.apache.kafka.clients.producer.ProducerConfig(_))
+      ConfigSettings.serializeAndMaskKafkaProperties(myProperties, ConfigSettings.producerVisibleKafkaPropertyNames)
     "org.apache.pekko.kafka.ProducerSettings(" +
     s"properties=$kafkaClients," +
     s"keySerializer=$keySerializerOpt," +

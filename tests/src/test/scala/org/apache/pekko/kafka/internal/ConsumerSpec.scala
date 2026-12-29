@@ -21,13 +21,17 @@ import pekko.kafka.ConsumerMessage._
 import pekko.kafka.scaladsl.Consumer
 import pekko.kafka.scaladsl.Consumer.Control
 import pekko.kafka.tests.scaladsl.LogCapturing
-import pekko.kafka.{ CommitTimeoutException, ConsumerSettings, Repeated, Subscriptions }
+import pekko.actor.Status.Failure
+import pekko.kafka.{ CommitTimeoutException, ConsumerSettings, KafkaConnectionFailed, Repeated, Subscriptions }
+import pekko.kafka.{ KafkaConsumerActor => PublicKafkaConsumerActor }
+import pekko.testkit.{ EventFilter, TestProbe }
 import pekko.stream.scaladsl._
 import pekko.stream.testkit.scaladsl.StreamTestKit.assertAllStagesStopped
 import pekko.stream.testkit.scaladsl.TestSink
 import pekko.testkit.TestKit
 import com.typesafe.config.ConfigFactory
 import org.apache.kafka.clients.consumer._
+import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.serialization.StringDeserializer
 import org.mockito.Mockito._
 import org.scalatest.BeforeAndAfterAll
@@ -35,9 +39,8 @@ import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpecLike
 import org.scalatest.matchers.should.Matchers
 
-import scala.collection.immutable.Seq
 import scala.concurrent.duration._
-import scala.concurrent.{ Await, ExecutionContext, Future }
+import scala.concurrent.{ Await, ExecutionContext, Future, Promise }
 import scala.jdk.CollectionConverters._
 
 object ConsumerSpec {
@@ -334,5 +337,94 @@ class ConsumerSpec(_system: ActorSystem)
     Await.result(done, remainingOrDefault)
     Await.result(control.isShutdown, remainingOrDefault)
     mock.verifyClosed()
+  }
+
+  it should "propagate KafkaConnectionFailed to owner actor" in {
+    val mock = new ConsumerMock[K, V]()
+    val ownerProbe = TestProbe()
+    val settings = ConsumerSettings
+      .create(system, new StringDeserializer, new StringDeserializer)
+      .withGroupId("group1")
+      .withCloseTimeout(ConsumerMock.closeTimeout)
+      .withConsumerFactory(_ => mock.mock)
+    val actor = system.actorOf(PublicKafkaConsumerActor.props(ownerProbe.ref, settings))
+
+    // trigger initialization by subscribing
+    actor ! KafkaConsumerActor.Internal.Subscribe(
+      Set("topic"),
+      new org.apache.pekko.kafka.scaladsl.PartitionAssignmentHandler {
+        override def onAssign(assignment: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit = ()
+        override def onRevoke(revokedTps: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit = ()
+        override def onLost(lostTps: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit = ()
+        override def onStop(currentTps: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit = ()
+      })
+
+    val kcf = KafkaConnectionFailed(new org.apache.kafka.common.errors.TimeoutException("connection lost"), 3)
+    actor ! kcf
+
+    ownerProbe.expectMsg(Failure(kcf))
+  }
+
+  it should "close the Kafka consumer when the partition assignment handler fails on stop" in {
+    val mock = new ConsumerMock[K, V]()
+    val settings = ConsumerSettings
+      .create(system, new StringDeserializer, new StringDeserializer)
+      .withGroupId("group1")
+      .withCloseTimeout(ConsumerMock.closeTimeout)
+      .withConsumerFactory(_ => mock.mock)
+    val actor = system.actorOf(PublicKafkaConsumerActor.props(settings))
+
+    // trigger initialization by subscribing with a handler that fails when the actor stops
+    actor ! KafkaConsumerActor.Internal.Subscribe(
+      Set("topic"),
+      new org.apache.pekko.kafka.scaladsl.PartitionAssignmentHandler {
+        override def onAssign(assignment: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit = ()
+        override def onRevoke(revokedTps: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit = ()
+        override def onLost(lostTps: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit = ()
+        override def onStop(currentTps: Set[TopicPartition],
+            restrictedConsumer: org.apache.pekko.kafka.RestrictedConsumer): Unit =
+          throw new RuntimeException("partition assignment handler failed")
+      })
+
+    watch(actor)
+    actor ! PublicKafkaConsumerActor.Stop
+    expectTerminated(actor, remainingOrDefault)
+
+    mock.verifyClosed()
+  }
+
+  it should "stop cleanly when stopped before the Kafka consumer is created" in {
+    val sys = ActorSystem(
+      "ConsumerSpecStopBeforeConsumerCreated",
+      ConfigFactory
+        .parseString("""pekko.loggers = ["org.apache.pekko.testkit.TestEventListener"]""")
+        .withFallback(system.settings.config))
+    try {
+      val mock = new ConsumerMock[K, V]()
+      // the settings enrichment never completes, so the actor is stopped before it creates a consumer
+      val settings = ConsumerSettings
+        .create(sys, new StringDeserializer, new StringDeserializer)
+        .withGroupId("group1")
+        .withCloseTimeout(ConsumerMock.closeTimeout)
+        .withConsumerFactory(_ => mock.mock)
+        .withEnrichAsync(_ => Promise[ConsumerSettings[K, V]]().future)
+      val probe = TestProbe()(sys)
+
+      EventFilter[NullPointerException](occurrences = 0).intercept {
+        val actor = sys.actorOf(PublicKafkaConsumerActor.props(settings))
+        probe.watch(actor)
+        actor ! PublicKafkaConsumerActor.Stop
+        probe.expectTerminated(actor, remainingOrDefault)
+      }(sys)
+
+      mock.verifyClosed(never())
+    } finally TestKit.shutdownActorSystem(sys)
   }
 }

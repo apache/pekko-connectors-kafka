@@ -64,10 +64,25 @@ object ProjectSettings extends AutoPlugin {
     |    run a single benchmark backed by Docker containers
           """.stripMargin
 
+  private val stableRelease = """(\d+)\.(\d+)\.\d+""".r
   private val apacheBaseRepo = "repository.apache.org"
+  private val isScala38OrLater = Def.setting(CrossVersion.partialVersion(scalaVersion.value).exists {
+    case (3, minor) if minor >= 8 => true
+    case _                        => false
+  })
 
   lazy val commonSettings: Seq[Def.Setting[?]] = Def.settings(
     homepage := Some(url("https://pekko.apache.org/docs/pekko-connectors-kafka/current/")),
+    releaseNotesURL := {
+      val release = version.value
+      if (isSnapshot.value) None
+      else release match {
+        case stableRelease(major, minor) =>
+          val series = s"$major.$minor"
+          Some(url(s"https://pekko.apache.org/docs/pekko-connectors-kafka/$series/release-notes/releases-$series.html"))
+        case _ => None // Preview builds must not point to notes for a stable series.
+      }
+    },
     scmInfo := Some(ScmInfo(url("https://github.com/apache/pekko-connectors-kafka"),
       "git@github.com:apache/pekko-connectors-kafka.git")),
     developers += Developer(
@@ -78,12 +93,17 @@ object ProjectSettings extends AutoPlugin {
     startYear := Some(2022),
     description :=
       "Apache Pekko Kafka Connector is a Reactive Enterprise Integration library for Java and Scala, based on Reactive Streams and Apache Pekko.",
-    crossScalaVersions := Seq(Scala213, Scala3),
+    crossScalaVersions := PublishedScalaVersions,
     scalaVersion := Scala213,
     crossVersion := CrossVersion.binary,
     javacOptions ++= Seq(
       "-Xlint:deprecation",
       "-Xlint:unchecked"),
+    javacOptions := {
+      val options = javacOptions.value
+      if (isScala38OrLater.value) options.filterNot(_.startsWith("-Xlint")) ++ Seq("-nowarn", "-Xlint:none")
+      else options
+    },
     scalacOptions ++= Seq(
       "-encoding",
       "UTF-8", // yes, this is 2 args
@@ -106,7 +126,9 @@ object ProjectSettings extends AutoPlugin {
           "-Wconf:msg=is not declared infix:s",
           "-Wconf:msg=auto insertion will be deprecated:s",
           "-Wconf:msg=Invalid message filter:s") ++
-        (if (CrossVersion.partialVersion(scalaVersion.value).exists(_._2 < 9))
+        (if (isScala38OrLater.value) Seq("-Wconf:any:s")
+         else Seq.empty) ++
+        (if (scalaVersion.value.startsWith("3.3."))
            Seq("-Yfuture-lazy-vals", "-Wconf:msg=bad option.*-Yfuture-lazy-vals:s")
          else Seq.empty)
       else Seq.empty
@@ -139,6 +161,17 @@ object ProjectSettings extends AutoPlugin {
     testOptions += Tests.Argument(jupiterTestFramework, "-a", "-v", "-q", "-s"),
     scalafmtOnCompile := false,
     javafmtOnCompile := false,
+    // SemanticDB must retain unused-import diagnostics for OrganizeImports.
+    // Informational diagnostics also work when the normal build treats warnings as errors.
+    scalacOptions ++= {
+      if (!semanticdbEnabled.value) Nil
+      else if (scalaBinaryVersion.value == "2.13")
+        Seq("-Wunused:imports", "-Wconf:cat=unused-imports:i")
+      else if (scalaBinaryVersion.value == "3")
+        Seq("-Wunused:imports", "-Wconf:msg=unused import:i")
+      else Nil
+    },
+
     javafmtSortImports := false,
     ThisBuild / mimaReportSignatureProblems := true,
     projectInfoVersion := (if (isSnapshot.value) "snapshot" else version.value))

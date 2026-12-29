@@ -18,15 +18,17 @@ sourceDistIncubating := false
 
 ThisBuild / reproducibleBuildsCheckResolver := Resolver.ApacheMavenStagingRepo
 ThisBuild / javafmtFormatterCompatibleJavaVersion := 17
-ThisBuild / JupiterKeys.junitJupiterVersion := "6.1.1"
-ThisBuild / JupiterKeys.junitPlatformVersion := "6.1.1"
+ThisBuild / JupiterKeys.junitJupiterVersion := "6.1.3"
+ThisBuild / JupiterKeys.junitPlatformVersion := "6.1.3"
+Global / excludeLintKeys += JupiterKeys.junitPlatformVersion
 
 addCommandAlias("checkCodeStyle", "scalafmtCheckAll; scalafmtSbtCheck; javafmtCheckAll; +headerCheckAll")
 addCommandAlias("applyCodeStyle", "+headerCreateAll; scalafmtAll; scalafmtSbt; javafmtAll")
 
 addCommandAlias("verifyDocs", ";+doc ;unidoc ;docs/paradoxBrowse")
 
-val mimaCompareVersion = "1.0.0"
+// MiMa filters for changes made after 2.0.0 go in src/main/mima-filters/2.1.x.backwards.excludes (or a later 2.x directory)
+val mimaCompareVersion = "2.0.0"
 
 lazy val `pekko-connectors-kafka` =
   project
@@ -120,6 +122,8 @@ lazy val `java-tests` = project
   .dependsOn(core, testkit, `cluster-sharding`, tests % "compile->compile;test->test")
   .disablePlugins(MimaPlugin, SitePlugin)
   .settings(commonSettings)
+  // Keep protoc-generated sources untouched, as in Pekko core.
+  .settings(javafmt / excludeFilter := (javafmt / excludeFilter).value || "OrderMessages.java")
   .addPekkoModuleDependency("pekko-discovery", "test", PekkoCoreDependency.default)
   .addPekkoModuleDependency("pekko-slf4j", "test", PekkoCoreDependency.default)
   .settings(
@@ -166,3 +170,16 @@ lazy val benchmarks = project
     publish / skip := true,
     Test / parallelExecution := false,
     libraryDependencies ++= Dependencies.benchmarkDependencies)
+
+// Organize imports semantically before applying the usual source formatting.
+// Include projects intentionally omitted from the root's normal aggregation.
+addCommandAlias(
+  "sortImports",
+  Seq(
+    "scalafixEnable",
+    "scalafixAll OrganizeImports",
+    "int-tests/scalafixAll OrganizeImports",
+    "benchmarks/scalafixAll OrganizeImports",
+    "scalafmtAll",
+    "int-tests/scalafmtAll",
+    "benchmarks/scalafmtAll").mkString(";", ";", ""))

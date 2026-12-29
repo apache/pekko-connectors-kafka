@@ -16,25 +16,27 @@ object Versions {
 
   // align ignore-prefixes in scripts/link-validator.conf
   val Scala213 = "2.13.18" // update even in link-validator.conf
-  val Scala3 = "3.3.8"
+  val Scala3 = "3.3.9"
+  val Scala3Next = "3.9.0"
+  val PublishedScalaVersions = Seq(Scala213, Scala3)
 
   val pekkoVersionForDocs = "current"
   val pekkoConnectorsKafkaVersionForDocs = "current"
   val pekkoManagementVersionForDocs = "current"
 
-  val kafkaVersion = "4.3.1"
-  val KafkaVersionForDocs = "37"
+  val kafkaVersion = "4.4.0"
+  val KafkaVersionForDocs = "44"
 
-  val mockitoVersion = "5.23.0"
+  val mockitoVersion = "5.25.0"
   val scalaTestVersion = "3.2.20"
-  val scalaPBVersion = "0.11.20"
+  val scalaPBVersion = "1.0.0"
   val testcontainersVersion = "1.21.4"
-  val logbackVersion = "1.5.37"
-  val slf4jVersion = "2.0.18"
+  val logbackVersion = "1.6.10"
+  val slf4jVersion = "2.0.20"
   // this depends on Kafka, and should be upgraded to such latest version
   // that depends on the same Kafka version, as is defined above
   // See https://mvnrepository.com/artifact/io.confluent/kafka-avro-serializer?repo=confluent-packages
-  val confluentAvroSerializerVersion = "8.3.0"
+  val confluentAvroSerializerVersion = "8.4.1"
   val confluentLibsExclusionRules = Seq(
     ExclusionRule("log4j", "log4j"),
     ExclusionRule("org.slf4j", "slf4j-log4j12"),

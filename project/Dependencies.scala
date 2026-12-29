@@ -23,15 +23,15 @@ object Dependencies {
     "org.apache.kafka" % "kafka-clients" % kafkaVersion)
 
   lazy val testDependencies = Seq(
-    "com.google.protobuf" % "protobuf-java" % "4.35.1", // use the same version as in scalapb
+    "com.google.protobuf" % "protobuf-java" % "4.37.1", // use the same version as in scalapb
     ("io.confluent" % "kafka-avro-serializer" % confluentAvroSerializerVersion % Test).excludeAll(
       confluentLibsExclusionRules: _*),
-    "commons-codec" % "commons-codec" % "1.22.0" % Test,
+    "commons-codec" % "commons-codec" % "1.23.0" % Test,
     "jakarta.ws.rs" % "jakarta.ws.rs-api" % "4.0.0" % Test,
     "org.testcontainers" % "kafka" % testcontainersVersion % Test,
     "org.scalatest" %% "scalatest" % scalaTestVersion % Test,
     "io.spray" %% "spray-json" % "1.3.6" % Test,
-    "com.fasterxml.jackson.core" % "jackson-databind" % "2.22.0" % Test,
+    "com.fasterxml.jackson.core" % "jackson-databind" % "2.23.1" % Test,
     // See http://hamcrest.org/JavaHamcrest/distributables#upgrading-from-hamcrest-1x
     "org.hamcrest" % "hamcrest-library" % "3.0" % Test,
     "org.hamcrest" % "hamcrest" % "3.0" % Test,
